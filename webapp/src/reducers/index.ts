@@ -239,7 +239,19 @@ const yourReposByOrg = (state: YourReposData = {repos: []}, action:{type: string
     }
 };
 
+function pendingSubmissions(state: string[] = [], action: {type: string, key: string}) {
+    switch (action.type) {
+    case ActionTypes.START_SUBMISSION:
+        return [...state, action.key];
+    case ActionTypes.END_SUBMISSION:
+        return state.filter((key) => key !== action.key);
+    default:
+        return state;
+    }
+}
+
 export default combineReducers({
+    pendingSubmissions,
     yourOrgs,
     yourReposByOrg,
     connected,

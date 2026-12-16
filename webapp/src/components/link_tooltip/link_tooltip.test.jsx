@@ -33,3 +33,42 @@ test('T19 opens Markdown links safely and does not render raw HTML', async () =>
     expect(link).toHaveAttribute('rel', 'noopener noreferrer');
     expect(screen.queryByRole('img')).not.toBeInTheDocument();
 });
+
+test('T19 clears private previews across disconnect, empty responses and server changes', async () => {
+    const props = {
+        connected: true,
+        show: true,
+        baseURL: 'https://forge.example',
+        href: 'https://forge.example/team/app/issues/1',
+        theme: {centerChannelBg: '#222222', centerChannelColor: '#ffffff'},
+    };
+    const issue = {title: 'Private issue', number: 1, state: 'open'};
+    Client.getIssue.mockResolvedValueOnce(issue).mockResolvedValueOnce(null).mockResolvedValueOnce(issue);
+    const {rerender} = render(<LinkTooltip {...props}/>);
+    await screen.findByText(issue.title);
+    rerender(
+        <LinkTooltip
+            {...props}
+            connected={false}
+        />,
+    );
+    expect(screen.queryByText(issue.title)).not.toBeInTheDocument();
+    rerender(<LinkTooltip {...props}/>);
+    expect(Client.getIssue).toHaveBeenCalledTimes(2);
+    expect(screen.queryByText(issue.title)).not.toBeInTheDocument();
+    rerender(
+        <LinkTooltip
+            {...props}
+            show={false}
+        />,
+    );
+    rerender(<LinkTooltip {...props}/>);
+    await screen.findByText(issue.title);
+    rerender(
+        <LinkTooltip
+            {...props}
+            baseURL='https://other.example'
+        />,
+    );
+    expect(screen.queryByText(issue.title)).not.toBeInTheDocument();
+});

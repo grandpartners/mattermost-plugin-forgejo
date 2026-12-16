@@ -17,7 +17,6 @@ import {getErrorMessage} from '@/utils/user_utils';
 const MAX_TITLE_LENGTH = 256;
 
 const initialState = {
-    submitting: false,
     error: null,
     repo: null,
     issueTitle: '',
@@ -44,6 +43,7 @@ export default function CreateIssueModal(props) {
 
 class CreateIssueForm extends PureComponent {
     static propTypes = {
+        submitting: PropTypes.bool.isRequired,
         close: PropTypes.func.isRequired,
         create: PropTypes.func.isRequired,
         post: PropTypes.object,
@@ -68,7 +68,7 @@ class CreateIssueForm extends PureComponent {
 
     handleCreate = async (e) => {
         e.preventDefault();
-        if (this.pending) {
+        if (this.props.submitting || this.pending) {
             return;
         }
 
@@ -97,7 +97,7 @@ class CreateIssueForm extends PureComponent {
         };
 
         this.pending = true;
-        this.setState({submitting: true, error: null});
+        this.setState({error: null});
         let result;
         try {
             result = await this.props.create(issue);
@@ -112,7 +112,7 @@ class CreateIssueForm extends PureComponent {
         this.pending = false;
         if (result.error) {
             const error = getErrorMessage(result.error.message) || 'Failed to create the issue. Please try again.';
-            this.setState({error, submitting: false});
+            this.setState({error});
             return;
         }
         this.props.close();
@@ -171,7 +171,7 @@ class CreateIssueForm extends PureComponent {
 
     render() {
         const theme = this.props.theme;
-        const {error, submitting} = this.state;
+        const {error} = this.state;
         const style = getStyle(theme);
 
         const requiredMsg = 'This field is required.';
@@ -202,6 +202,7 @@ class CreateIssueForm extends PureComponent {
         const component = (
             <div>
                 <ForgejoRepoSelector
+                    channelId={this.props.post?.channel_id || this.props.channelId}
                     onChange={this.handleRepoChange}
                     value={this.state.repo && this.state.repo.name}
                     required={true}
@@ -263,7 +264,7 @@ class CreateIssueForm extends PureComponent {
                         <FormButton
                             type='submit'
                             btnClass='btn btn-primary'
-                            saving={submitting}
+                            saving={this.props.submitting}
                             defaultMessage='Submit'
                             savingMessage='Submitting'
                         >

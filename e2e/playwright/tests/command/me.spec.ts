@@ -6,7 +6,7 @@
 // - [*] indicates an assertion (e.g. * Check the title)
 // ***************************************************************
 
-import {expect, test} from '@e2e-support/test_fixture';
+import {ChannelsPage, expect, test} from '@mattermost/playwright-lib';
 
 import {messages} from '../../support/constants';
 import {getGithubBotDMPageURL, waitForNewMessages} from '../../support/utils';
@@ -15,12 +15,10 @@ import {
     getPostAuthor,
 } from '../../support/components/post';
 
-const mmGithubHandle = 'MM-Github-Plugin';
-
 export default {
     connected: () => {
         test.describe('/forgejo me', () => {
-            test('from connected account', async ({pages, page, pw}) => {
+            test('from connected account', async ({page, pw}) => {
                 const {adminClient, adminUser} = await pw.getAdminClient();
                 if (adminUser === null) {
                     throw new Error('can not get adminUser');
@@ -29,11 +27,10 @@ export default {
                 const dmURL = await getGithubBotDMPageURL(adminClient, '', adminUser.id);
                 await page.goto(dmURL, {waitUntil: 'load'});
 
-                const c = new pages.ChannelsPage(page);
+                const c = new ChannelsPage(page);
 
                 // # Run comand
                 await c.postMessage('/forgejo me');
-                await c.sendMessage();
 
                 // # Wait for new messages to ensure the last post is the one we want
                 await waitForNewMessages(page);
@@ -47,10 +44,13 @@ export default {
                 await expect(getBotTagFromPost(post)).toBeVisible();
 
                 // * assert intro message
-                await expect(post.container.getByText('You are connected to Github as')).toBeVisible();
+                await expect(post.container.getByText('You are connected to Forgejo as')).toBeVisible();
 
                 // * check username
-                await expect(post.container.getByRole('link', {name: mmGithubHandle})).toBeVisible();
+                const response = await page.request.get('/plugins/forgejo/api/v1/connected');
+                const {forgejo_username: username} = await response.json();
+                expect(username).toBeTruthy();
+                await expect(post.container.getByRole('link', {name: username, exact: true})).toBeVisible();
 
                 // * check profile image
                 await expect(post.container.getByRole('heading').locator('img')).toBeVisible();
@@ -65,7 +65,7 @@ export default {
     },
     unconnected: () => {
         test.describe('/forgejo me', () => {
-            test('from non connected account', async ({pages, page, pw}) => {
+            test('from non connected account', async ({page, pw}) => {
                 const {adminClient, adminUser} = await pw.getAdminClient();
                 if (adminUser === null) {
                     throw new Error('can not get adminUser');
@@ -74,11 +74,10 @@ export default {
                 const dmURL = await getGithubBotDMPageURL(adminClient, '', adminUser.id);
                 await page.goto(dmURL, {waitUntil: 'load'});
 
-                const c = new pages.ChannelsPage(page);
+                const c = new ChannelsPage(page);
 
                 // # Run comand
                 await c.postMessage('/forgejo me');
-                await c.sendMessage();
 
                 // # Wait for new messages to ensure the last post is the one we want
                 await waitForNewMessages(page);
@@ -104,7 +103,7 @@ export default {
     },
     noSetup: () => {
         test.describe('/forgejo me', () => {
-            test('before doing setup', async ({pages, page, pw}) => {
+            test('before doing setup', async ({page, pw}) => {
                 const {adminClient, adminUser} = await pw.getAdminClient();
                 if (adminUser === null) {
                     throw new Error('can not get adminUser');
@@ -113,11 +112,10 @@ export default {
                 const dmURL = await getGithubBotDMPageURL(adminClient, '', adminUser.id);
                 await page.goto(dmURL, {waitUntil: 'load'});
 
-                const c = new pages.ChannelsPage(page);
+                const c = new ChannelsPage(page);
 
                 // # Run comand
                 await c.postMessage('/forgejo me');
-                await c.sendMessage();
 
                 // # Wait for new messages to ensure the last post is the one we want
                 await waitForNewMessages(page);

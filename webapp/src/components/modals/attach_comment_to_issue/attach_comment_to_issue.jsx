@@ -12,7 +12,6 @@ import ForgejoIssueSelector from '@/components/forgejo_issue_selector';
 import {getErrorMessage} from '@/utils/user_utils';
 
 const initialState = {
-    submitting: false,
     issueValue: null,
     error: null,
 };
@@ -32,6 +31,7 @@ export default function AttachIssueModal(props) {
 
 class AttachIssueForm extends PureComponent {
     static propTypes = {
+        submitting: PropTypes.bool.isRequired,
         close: PropTypes.func.isRequired,
         create: PropTypes.func.isRequired,
         post: PropTypes.object,
@@ -49,7 +49,7 @@ class AttachIssueForm extends PureComponent {
 
     handleCreate = async (e) => {
         e.preventDefault();
-        if (this.pending) {
+        if (this.props.submitting || this.pending) {
             return;
         }
 
@@ -72,7 +72,7 @@ class AttachIssueForm extends PureComponent {
         };
 
         this.pending = true;
-        this.setState({submitting: true, error: null});
+        this.setState({error: null});
         let result;
         try {
             result = await this.props.create(issue);
@@ -87,7 +87,7 @@ class AttachIssueForm extends PureComponent {
         this.pending = false;
         if (result.error) {
             const error = getErrorMessage(result.error.message) || 'Failed to attach the comment. Please try again.';
-            this.setState({error, submitting: false});
+            this.setState({error});
             return;
         }
         this.props.close();
@@ -101,7 +101,7 @@ class AttachIssueForm extends PureComponent {
 
     render() {
         const {theme} = this.props;
-        const {error, submitting} = this.state;
+        const {error} = this.state;
         const style = getStyle(theme);
 
         const component = (
@@ -153,7 +153,7 @@ class AttachIssueForm extends PureComponent {
                         <FormButton
                             type='submit'
                             btnClass='btn btn-primary'
-                            saving={submitting}
+                            saving={this.props.submitting}
                             disabled={!this.state.issueValue}
                             defaultMessage='Attach'
                             savingMessage='Attaching'

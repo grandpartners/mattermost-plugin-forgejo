@@ -12,6 +12,9 @@ const emptyArray: ForgejoIssueData[] | UnreadsData[] = [];
 
 export const getPluginState = (state: GlobalState): PluginState => state['plugins-forgejo'];
 
+export const issueSubmissionKey = (postId: string, channelId?: string) => (postId ? `issue:post:${postId}` : `issue:channel:${channelId}`);
+export const commentSubmissionKey = (postId: string) => `comment:post:${postId}`;
+
 export const getServerRoute = (state: GlobalState) => {
     const config = getConfig(state as any);
     let basePath = '';

@@ -12,7 +12,7 @@ export default class ForgejoRepoSelector extends PureComponent {
         theme: PropTypes.object.isRequired,
         onChange: PropTypes.func.isRequired,
         value: PropTypes.string,
-        currentChannelId: PropTypes.string,
+        channelId: PropTypes.string.isRequired,
         addValidate: PropTypes.func,
         removeValidate: PropTypes.func,
         actions: PropTypes.shape({
@@ -21,41 +21,71 @@ export default class ForgejoRepoSelector extends PureComponent {
         }).isRequired,
     };
 
-    state = {org: '', repos: [], loading: false};
+    state = {org: '', repos: [], loading: true, error: ''};
     request = 0;
 
-    async componentDidMount() {
-        const request = ++this.request;
-        const {data} = await this.props.actions.getOrgs();
-        if (request === this.request && data?.length === 1) {
-            this.onChangeForOrg(null, data[0].login);
-        }
+    componentDidMount() {
+        this.loadOrgs();
     }
 
     componentWillUnmount() {
         this.request++;
     }
 
-    onChangeForOrg = async (_, org) => {
+    loadOrgs = async () => {
         const request = ++this.request;
-        this.props.onChange(null);
-        this.setState({org, repos: [], loading: true});
-        const {data} = await this.props.actions.getReposByOrg(org, this.props.currentChannelId);
-
-        // Ignore results for a previous organization, even if it was selected again.
+        this.setState({loading: true, error: ''});
+        const {data, error} = await this.props.actions.getOrgs(() => request === this.request);
         if (request !== this.request) {
             return;
         }
-        const repos = data?.repos || [];
-        const preferred = repos.find((repo) => repo.full_name === data.defaultRepo?.full_name);
-        const fallback = data?.defaultRepo;
-        if (!repos.length && fallback?.full_name && org.split(',').includes(fallback.full_name.split('/')[0])) {
-            this.setState({repos: [fallback], loading: false});
-            this.selectRepo(fallback);
+        if (error) {
+            this.setState({loading: false, error: 'Failed to load organizations. ' + (error.message || '')});
+        } else if (data?.length === 1) {
+            this.onChangeForOrg(null, data[0].login);
+        } else {
+            this.setState({loading: false});
+        }
+    };
+
+    onChangeForOrg = async (_, org) => {
+        const request = ++this.request;
+        this.props.onChange(null);
+        this.setState({org, repos: [], loading: true, error: ''});
+        const {data, error} = await this.props.actions.getReposByOrg(org, this.props.channelId, () => request === this.request);
+        if (request !== this.request) {
             return;
         }
-        this.setState({repos, loading: false});
-        this.selectRepo(preferred || repos[0]);
+        if (error) {
+            this.setState({loading: false, error: 'Failed to load repositories. ' + (error.message || '')});
+            return;
+        }
+
+        const repos = data?.repos || [];
+        const preferred = data?.defaultRepo;
+        const [owner, name] = preferred?.full_name?.split('/') || [];
+        const sameOrg = org.split(',').some((login) => login.trim() === owner);
+
+        // The server fetches the channel default separately from the paginated list.
+        let selected;
+        let options = repos;
+        if (sameOrg && name && preferred.name === name && preferred.permissions?.pull !== false) {
+            selected = repos.find((repo) => repo.full_name === preferred.full_name);
+            if (!selected) {
+                selected = preferred;
+                options = [preferred, ...repos];
+            }
+        }
+        this.setState({repos: options, loading: false});
+        this.selectRepo(selected || repos[0]);
+    };
+
+    retry = () => {
+        if (this.state.org) {
+            this.onChangeForOrg(null, this.state.org);
+        } else {
+            this.loadOrgs();
+        }
     };
 
     selectRepo = (repo) => {
@@ -67,9 +97,10 @@ export default class ForgejoRepoSelector extends PureComponent {
     };
 
     render() {
-        const orgOptions = this.props.yourOrgs.map((org) => ({value: org.login, label: org.login}));
+        const {org, repos, error, loading} = this.state;
+        const orgs = !org && (loading || error) ? [] : this.props.yourOrgs;
+        const orgOptions = orgs.map(({login}) => ({value: login, label: login}));
 
-        const {repos} = this.state;
         const repoOptions = repos.map((repo) => ({value: repo.full_name, label: repo.name}));
 
         let orgSelector = null;
@@ -107,6 +138,21 @@ export default class ForgejoRepoSelector extends PureComponent {
         return (
             <div className={'form-group margin-bottom x3'}>
                 {orgSelector}
+                {error && (
+                    <div
+                        className='help-text error-text'
+                        role='alert'
+                    >
+                        {error}
+                        <button
+                            type='button'
+                            className='btn btn-link'
+                            onClick={this.retry}
+                        >
+                            {'Retry'}
+                        </button>
+                    </div>
+                )}
                 <ReactSelectSetting
                     name={'repo'}
                     label={'Repository'}
@@ -116,7 +162,7 @@ export default class ForgejoRepoSelector extends PureComponent {
                     options={repoOptions}
                     isMulti={false}
                     key={this.state.org}
-                    isLoading={this.state.loading}
+                    isLoading={loading}
                     theme={this.props.theme}
                     addValidate={this.props.addValidate}
                     removeValidate={this.props.removeValidate}

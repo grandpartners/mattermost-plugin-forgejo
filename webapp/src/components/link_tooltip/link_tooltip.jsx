@@ -37,14 +37,15 @@ export const LinkTooltip = ({href, connected, show, theme, baseURL}) => {
     const server = (baseURL || 'https://code.syn.st').replace(/\/$/, '');
     useEffect(() => {
         let active = true;
+        setData(null);
         const match = href.startsWith(server + '/') && href.slice(server.length + 1).match(/^([\w.-]+)\/([\w.-]+)\/(issues|pulls?)\/(\d+)(?:[/?#]|$)/);
         if (connected && show && match) {
             const [, owner, repo, kind, number] = match;
             const type = kind === 'issues' ? 'issues' : 'pull';
             const request = type === 'issues' ? Client.getIssue(owner, repo, number) : Client.getPullRequest(owner, repo, number);
             request.then((result) => {
-                if (active && result && !result.status_code) {
-                    setData({...result, href, repo, type});
+                if (active) {
+                    setData(result && !result.status_code ? {...result, server, href, repo, type} : null);
                 }
             }, () => {
                 if (active) {
@@ -97,7 +98,7 @@ export const LinkTooltip = ({href, connected, show, theme, baseURL}) => {
         );
     };
 
-    if (connected && show && data?.href === href) {
+    if (connected && show && data?.server === server && data.href === href) {
         let date = new Date(data.created_at);
         date = date.toDateString();
 

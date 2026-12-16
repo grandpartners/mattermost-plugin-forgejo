@@ -3,9 +3,9 @@
 
 import type {Page} from '@playwright/test';
 
-import {ChannelsPage} from '@e2e-support/ui/pages';
+import {ChannelsPage} from '@mattermost/playwright-lib';
 import {UserProfile} from '@mattermost/types/users';
-import Client4 from '@mattermost/client/client4';
+import {Client4} from '@mattermost/client';
 
 export const waitForNewMessages = async (page: Page) => {
     await page.waitForTimeout(1000);
@@ -29,19 +29,18 @@ export const fillTextField = async (name: string, value: string, page: Page) => 
 };
 
 export const submitDialog = async (page: Page) => {
-    await page.click('#interactiveDialogSubmit');
+    await page.getByRole('button', {name: 'Save & continue'}).click();
 };
 
-export const postMessage = async (message: string, c: ChannelsPage, page: Page) => {
+export const postMessage = async (message: string, c: ChannelsPage) => {
     await c.postMessage(message);
-    await page.getByTestId('SendMessageButton').click();
 };
 
 export const clickPostAction = async (name: string, c: ChannelsPage) => {
     // We need to wait for the next post to come up, since this opening a new tab and OAuth redirect can take an undeterminate
     // https://mattermost.atlassian.net/browse/MM-51906
     const postElement = await c.getLastPost();
-    await postElement.container.getByText(name).last().click();
+    await postElement.container.getByRole('button', {name, exact: true, disabled: false}).click();
 };
 
 export const cleanUpBotDMs = async (client: Client4, userId: UserProfile['id'], botUsername: string) => {
