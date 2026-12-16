@@ -64,7 +64,7 @@ export default class ForgejoRepoSelector extends PureComponent {
         const repos = data?.repos || [];
         const preferred = data?.defaultRepo;
         const [owner, name] = preferred?.full_name?.split('/') || [];
-        const sameOrg = org.split(',').some((login) => login.trim() === owner);
+        const sameOrg = org.split(',').some((login) => login.trim().toLowerCase() === owner?.toLowerCase());
 
         // The server fetches the channel default separately from the paginated list.
         let selected;

@@ -1,5 +1,15 @@
 # Forgejo webapp verification on Mattermost 12.2.0
 
+## T14 retest after review of c41ec50
+
+On December 16, 2026, three new form tests reproduced the regression on `c41ec50`. Only `team` submitted `team/app`. Both `TEAM` and `Other, TEAM` submitted `team/docs`. With case-insensitive owner matching, all 28 Jest tests passed.
+
+Installed the patched production archive `forgejo-0.0.0+c41ec50.tar.gz` (SHA-256 `438a6c5c59d83bd9c5659eab03772bc7801c58301de65a71d53c007341451251`) on Mattermost Team Edition 12.2.0 with Forgejo 13.0.3 and OAuth. The archive name reflects the checkout before committing the fix. The installed `main.js` matched the build byte for byte.
+
+After running `/forgejo default-repo set team/app` in the test channel, we opened **Create Forgejo Issue** from the same message in Chromium 141 for each setting. The server returned `team/docs` first and `team/app` second every time. Without manual repository selection, all three POSTs sent `team/app`. The Forgejo API confirmed issues `team/app#1`, `#2` and `#3` for `team`, `TEAM` and `Other, TEAM` respectively, and zero issues in `team/docs`. No uncaught browser exceptions occurred.
+
+![Channel default selected for Other, TEAM](channel-default.png)
+
 ## Retest after review of cb45165
 
 On December 16, 2026, the revised production archive was installed and enabled on an isolated Mattermost Team Edition 12.2.0 server (build 48249632333) with PostgreSQL 17, Forgejo 13.0.3, OAuth and Chromium 141. `make dist` named the archive `forgejo-0.0.0+cb45165.tar.gz` from the checkout before committing the fixes. Its SHA-256 was `8cb45ee208bd8ab4626ca1022604135615120b19ae3ec8f64da0167f1c796a57`. After testing the debug webapp in place, the production archive was reinstalled, the OAuth connection remained active, and the installed `main.js` matched the production build byte for byte.

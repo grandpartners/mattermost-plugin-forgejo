@@ -209,6 +209,15 @@ test('T10/T11 switching to a repository without push hides and clears all attrib
     expect(Client.createIssue).toHaveBeenCalledWith(expect.objectContaining({repo: 'team/docs', labels: [], assignees: [], milestone: null}));
 });
 
+test.each(['team', 'TEAM', 'Other, TEAM'])('T14 submits the channel default for configured organizations "%s"', async (login) => {
+    Client.getOrganizations.mockResolvedValue([{login}]);
+    Client.getRepositoriesByOrganization.mockResolvedValue({repos: [readOnly, repo], defaultRepo: repo});
+    const {user} = setup();
+    await user.type(title(), 'Channel default');
+    await user.click(button('Submit'));
+    expect(Client.createIssue).toHaveBeenCalledWith(expect.objectContaining({repo: 'team/app'}));
+});
+
 test('T14 selects the channel default only within the chosen organization', async () => {
     Client.getOrganizations.mockResolvedValue([{login: 'team'}, {login: 'other'}]);
     Client.getRepositoriesByOrganization.mockResolvedValueOnce({repos: [readOnly, repo], defaultRepo: repo}).
