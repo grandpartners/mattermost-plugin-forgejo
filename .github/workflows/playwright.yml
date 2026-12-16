@@ -9,15 +9,14 @@ on:
 
 env:
   TERM: xterm
-  GO_VERSION: 1.21
-  NODE_VERSION: 16.15.0
+  GO_VERSION: 1.24.6
 
 jobs:
   playwright-run:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:11.13
+        image: postgres:17
         env:
           POSTGRES_USER: mmuser
           POSTGRES_PASSWORD: mostest
@@ -56,7 +55,7 @@ jobs:
         ports:
           - 9200:9200
       mattermost-server:
-        image: mattermost/mattermost-enterprise-edition:master
+        image: mattermost/mattermost-enterprise-edition:12.2.0
         env:
           DB_HOST: postgres
           DB_PORT_NUMBER: 5432
@@ -118,7 +117,7 @@ jobs:
           if test $STATUSCODE -ne 201; then exit 1; fi
 
       - name: ci/install-go-dependencies
-        run: go mod tidy
+        run: go mod download
       - name: ci/install-npm-dependencies
         run: cd webapp && npm ci
 
@@ -131,7 +130,7 @@ jobs:
       - name: ci/setup-node
         uses: actions/setup-node@64ed1c7eab4cce3362f8c340dee64e5eaeef8f7c # v3.6.0
         with:
-          node-version: "16"
+          node-version-file: ".nvmrc"
           cache: "npm"
           cache-dependency-path: e2e/playwright/package-lock.json
 

@@ -3,37 +3,12 @@
 
 import React from 'react';
 import PropTypes from 'prop-types';
-import Scrollbars from 'react-custom-scrollbars';
 
 import {RHSStates} from '../../constants';
 
 import ForgejoItems from './forgejo_items';
 
 const DEFAULT_BASE_URL = 'https://code.syn.st';
-
-export function renderView(props) {
-    return (
-        <div
-            {...props}
-            className='scrollbar--view'
-        />);
-}
-
-export function renderThumbHorizontal(props) {
-    return (
-        <div
-            {...props}
-            className='scrollbar--horizontal'
-        />);
-}
-
-export function renderThumbVertical(props) {
-    return (
-        <div
-            {...props}
-            className='scrollbar--vertical'
-        />);
-}
 
 function mapForgejoItemListToPrList(gilist) {
     if (!gilist) {
@@ -141,32 +116,24 @@ export default class SidebarRight extends React.PureComponent {
         }
 
         return (
-            <React.Fragment>
-                <Scrollbars
-                    autoHide={true}
-                    autoHideTimeout={500}
-                    autoHideDuration={500}
-                    renderThumbHorizontal={renderThumbHorizontal}
-                    renderThumbVertical={renderThumbVertical}
-                    renderView={renderView}
-                >
-                    <div style={style.sectionHeader}>
-                        <strong>
-                            <a
-                                href={listUrl}
-                                target='_blank'
-                                rel='noopener noreferrer'
-                            >{title}</a>
-                        </strong>
-                    </div>
-                    <div>
-                        <ForgejoItems
-                            items={forgejoItems}
-                            theme={this.props.theme}
-                        />
-                    </div>
-                </Scrollbars>
-            </React.Fragment>
+            <div style={{height: '100%', minHeight: 0, overflowY: 'auto'}}>
+                <div style={style.sectionHeader}>
+                    <strong>
+                        <a
+                            href={listUrl}
+                            target='_blank'
+                            rel='noopener noreferrer'
+                        >{title}</a>
+                    </strong>
+                </div>
+                <div>
+                    <ForgejoItems
+                        baseURL={baseURL}
+                        items={forgejoItems}
+                        theme={this.props.theme}
+                    />
+                </div>
+            </div>
         );
     }
 }

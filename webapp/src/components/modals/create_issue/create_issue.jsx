@@ -29,7 +29,20 @@ const initialState = {
     issueTitleValid: true,
 };
 
-export default class CreateIssueModal extends PureComponent {
+export default function CreateIssueModal(props) {
+    if (!props.visible) {
+        return null;
+    }
+
+    return (
+        <CreateIssueForm
+            key={props.post?.id || `${props.channelId}:${props.title}`}
+            {...props}
+        />
+    );
+}
+
+class CreateIssueForm extends PureComponent {
     static propTypes = {
         close: PropTypes.func.isRequired,
         create: PropTypes.func.isRequired,
@@ -37,33 +50,31 @@ export default class CreateIssueModal extends PureComponent {
         title: PropTypes.string,
         channelId: PropTypes.string,
         theme: PropTypes.object.isRequired,
-        visible: PropTypes.bool.isRequired,
     };
 
     constructor(props) {
         super(props);
-        this.state = initialState;
+        this.state = {
+            ...initialState,
+            issueTitle: (props.title || '').slice(0, MAX_TITLE_LENGTH),
+            issueDescription: props.post?.message || '',
+        };
         this.validator = new Validator();
     }
 
-    componentDidUpdate(prevProps) {
-        if (this.props.post && !prevProps.post) {
-            this.setState({issueDescription: this.props.post.message}); //eslint-disable-line react/no-did-update-set-state
-        } else if (this.props.channelId && (this.props.channelId !== prevProps.channelId || this.props.title !== prevProps.title)) {
-            const title = this.props.title.substring(0, MAX_TITLE_LENGTH);
-            this.setState({issueTitle: title}); // eslint-disable-line react/no-did-update-set-state
-        }
+    componentWillUnmount() {
+        this.pending = false;
     }
 
-    // handle issue creation after form is populated
     handleCreate = async (e) => {
-        if (e && e.preventDefault) {
-            e.preventDefault();
+        e.preventDefault();
+        if (this.pending) {
+            return;
         }
 
         const trimmedTitle = this.state.issueTitle.trim();
         const isValidTitle = trimmedTitle.length !== 0;
-        if (!this.validator.validate() || !isValidTitle) {
+        if (!this.validator.validate() || !this.state.repo || !isValidTitle) {
             this.setState({
                 issueTitleValid: isValidTitle,
                 showErrors: true,
@@ -77,7 +88,7 @@ export default class CreateIssueModal extends PureComponent {
         const issue = {
             title: trimmedTitle,
             body: this.state.issueDescription,
-            repo: this.state.repo && this.state.repo.name,
+            repo: this.state.repo.name,
             labels: this.state.labels,
             assignees: this.state.assignees,
             milestone: this.state.milestone && this.state.milestone.value,
@@ -85,29 +96,33 @@ export default class CreateIssueModal extends PureComponent {
             channel_id: this.props.channelId,
         };
 
-        this.setState({submitting: true});
+        this.pending = true;
+        this.setState({submitting: true, error: null});
+        let result;
+        try {
+            result = await this.props.create(issue);
+        } catch (error) {
+            result = {error};
+        }
 
-        const created = await this.props.create(issue);
-        if (created.error) {
-            const errMessage = getErrorMessage(created.error.message);
-            this.setState({
-                error: errMessage,
-                showErrors: true,
-                submitting: false,
-            });
+        // The user may have closed this form while the request was in flight.
+        if (!this.pending) {
             return;
         }
-        this.handleClose(e);
-    };
-
-    handleClose = (e) => {
-        if (e && e.preventDefault) {
-            e.preventDefault();
+        this.pending = false;
+        if (result.error) {
+            const error = getErrorMessage(result.error.message) || 'Failed to create the issue. Please try again.';
+            this.setState({error, submitting: false});
+            return;
         }
-        this.setState(initialState, this.props.close);
+        this.props.close();
     };
 
-    handleRepoChange = (repo) => this.setState({repo});
+    handleRepoChange = (repo) => {
+        if (repo?.name !== this.state.repo?.name) {
+            this.setState({repo, labels: [], assignees: [], milestone: null});
+        }
+    };
 
     handleLabelsChange = (labels) => this.setState({labels});
 
@@ -129,7 +144,7 @@ export default class CreateIssueModal extends PureComponent {
         }
 
         return (
-            <>
+            <React.Fragment key={this.state.repo.name}>
                 <ForgejoLabelSelector
                     repoName={this.state.repo.name}
                     theme={this.props.theme}
@@ -150,15 +165,11 @@ export default class CreateIssueModal extends PureComponent {
                     selectedMilestone={this.state.milestone}
                     onChange={this.handleMilestoneChange}
                 />
-            </>
+            </React.Fragment>
         );
     };
 
     render() {
-        if (!this.props.visible) {
-            return null;
-        }
-
         const theme = this.props.theme;
         const {error, submitting} = this.state;
         const style = getStyle(theme);
@@ -179,7 +190,10 @@ export default class CreateIssueModal extends PureComponent {
         let submitError = null;
         if (error) {
             submitError = (
-                <p className='help-text error-text'>
+                <p
+                    role='alert'
+                    className='help-text error-text'
+                >
                     <span>{error}</span>
                 </p>
             );
@@ -210,6 +224,7 @@ export default class CreateIssueModal extends PureComponent {
                 {this.renderIssueAttributeSelectors()}
 
                 <Input
+                    id='description'
                     label='Description for the Forgejo Issue'
                     type='textarea'
                     value={this.state.issueDescription}
@@ -222,8 +237,7 @@ export default class CreateIssueModal extends PureComponent {
             <Modal
                 dialogClassName='modal--scroll'
                 show={true}
-                onHide={this.handleClose}
-                onExited={this.handleClose}
+                onHide={this.props.close}
                 bsSize='large'
                 backdrop='static'
             >
@@ -231,13 +245,11 @@ export default class CreateIssueModal extends PureComponent {
                     <Modal.Title>{'Create Forgejo Issue'}</Modal.Title>
                 </Modal.Header>
                 <form
+                    noValidate={true}
                     role='form'
                     onSubmit={this.handleCreate}
                 >
-                    <Modal.Body
-                        style={style.modal}
-                        ref='modalBody'
-                    >
+                    <Modal.Body style={style.modal}>
                         {component}
                     </Modal.Body>
                     <Modal.Footer>
@@ -246,7 +258,7 @@ export default class CreateIssueModal extends PureComponent {
                             type='button'
                             btnClass='btn-link'
                             defaultMessage='Cancel'
-                            onClick={this.handleClose}
+                            onClick={this.props.close}
                         />
                         <FormButton
                             type='submit'
@@ -263,6 +275,11 @@ export default class CreateIssueModal extends PureComponent {
         );
     }
 }
+
+CreateIssueModal.propTypes = {
+    ...CreateIssueForm.propTypes,
+    visible: PropTypes.bool.isRequired,
+};
 
 const getStyle = (theme) => ({
     modal: {

@@ -28,28 +28,32 @@ export default class ForgejoMilestoneSelector extends PureComponent {
             return [];
         }
 
-        return options.data
-            .map((option) => {
+        return options.data.
+            map((option) => {
                 const value = option.id ?? option.number;
-                if (value === null || value === undefined) {
+                if (!Number.isInteger(value)) {
                     return null;
                 }
                 return {
                     value,
                     label: option.title,
                 };
-            })
-            .filter(Boolean);
+            }).
+            filter(Boolean);
     };
 
     render() {
         return (
             <div className='form-group margin-bottom x3'>
-                <label className='control-label margin-bottom x2'>
+                <label
+                    className='control-label margin-bottom x2'
+                    htmlFor='forgejo-milestone'
+                >
                     {'Milestone'}
                 </label>
                 <IssueAttributeSelector
                     {...this.props}
+                    inputId='forgejo-milestone'
                     isMulti={false}
                     selection={this.props.selectedMilestone}
                     loadOptions={this.loadMilestones}

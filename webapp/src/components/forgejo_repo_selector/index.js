@@ -15,7 +15,6 @@ import ForgejoRepoSelector from './forgejo_repo_selector.jsx';
 function mapStateToProps(state) {
     return {
         yourOrgs: state[`plugins-${manifest.id}`].yourOrgs,
-        yourReposByOrg: state[`plugins-${manifest.id}`].yourReposByOrg,
         currentChannelId: getCurrentChannelId(state),
     };
 }

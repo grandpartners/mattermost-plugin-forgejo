@@ -2,37 +2,38 @@
 // See LICENSE.txt for license information.
 
 import React, {PureComponent} from 'react';
-import ReactSelect, {ValueType, ActionMeta} from 'react-select';
+import ReactSelect, {OnChangeValue} from 'react-select';
 
 import {Theme} from 'mattermost-redux/selectors/entities/preferences';
 
 import {getStyleForReactSelect} from '@/utils/styles';
 import Setting from '@/components/setting';
 
-export type ReactSelectOption = {
+export type ReactSelectOption<Value = string> = {
     label: string;
-    value: string;
+    value: Value;
 };
 
-export type IssueAttributeSelectorSelection = ReactSelectOption | ReactSelectOption[] | null;
+export type IssueAttributeSelectorSelection = OnChangeValue<ReactSelectOption, boolean>;
 
-export type Props = {
+type Props<Value> = {
+    inputId?: string;
     isMulti: boolean;
     repoName: string;
     theme: Theme;
-    onChange: (selection: ReactSelectOption | ReactSelectOption[] | null) => void;
-    loadOptions: () => Promise<ReactSelectOption[]>;
-    selection: ReactSelectOption | string[] | null;
+    onChange: (selection: OnChangeValue<ReactSelectOption<Value>, boolean>) => void;
+    loadOptions: () => Promise<ReactSelectOption<Value>[]>;
+    selection: ReactSelectOption<Value> | Value[] | null;
 };
 
-type State = {
-    options: ReactSelectOption[];
+type State<Value> = {
+    options: ReactSelectOption<Value>[];
     isLoading: boolean;
     error: Error | null;
 };
 
-export default class IssueAttributeSelector extends PureComponent<Props, State> {
-    constructor(props: Props) {
+export default class IssueAttributeSelector<Value extends string | number = string> extends PureComponent<Props<Value>, State<Value>> {
+    constructor(props: Props<Value>) {
         super(props);
 
         this.state = {
@@ -48,7 +49,7 @@ export default class IssueAttributeSelector extends PureComponent<Props, State> 
         }
     }
 
-    componentDidUpdate(prevProps: Props) {
+    componentDidUpdate(prevProps: Props<Value>) {
         if (this.props.repoName && prevProps.repoName !== this.props.repoName) {
             this.loadOptions();
         }
@@ -59,14 +60,12 @@ export default class IssueAttributeSelector extends PureComponent<Props, State> 
 
         try {
             const options = await this.props.loadOptions();
-            this.filterSelection(options);
             this.setState({
                 options,
                 isLoading: false,
                 error: null,
             });
         } catch (err) {
-            this.filterSelection([]);
             const error = err instanceof Error ? err : new Error('An unexpected error occurred');
             this.setState({
                 error,
@@ -75,60 +74,33 @@ export default class IssueAttributeSelector extends PureComponent<Props, State> 
         }
     };
 
-    filterSelection = (options: ReactSelectOption[]) => {
-        if (this.props.isMulti || Array.isArray(this.props.selection)) {
-            const selection = this.props.selection as string[] | null;
-            const filtered = options.filter((option) => selection?.includes(option.value));
-            this.props.onChange(filtered);
-            return;
-        }
-
-        if (!this.props.selection) {
-            this.props.onChange(null);
-            return;
-        }
-
-        for (const option of options) {
-            if (option.value === this.props.selection.value) {
-                this.props.onChange(option);
-                return;
-            }
-        }
-
-        this.props.onChange(null);
-    }
-
-    onChange = (selection: ValueType<ReactSelectOption, boolean>, actionMeta: ActionMeta<ReactSelectOption>) => {
-        if (this.props.isMulti) {
-            this.props.onChange((selection as ReactSelectOption[]) || []);
-            return;
-        }
-
-        this.props.onChange(selection as ReactSelectOption | null);
-    };
-
     render() {
-        let selection: ReactSelectOption | ReactSelectOption[] | null;
+        let selection: OnChangeValue<ReactSelectOption<Value>, boolean>;
         if (Array.isArray(this.props.selection)) {
-            selection = this.props.selection.map((s) => ({label: s, value: s}));
+            selection = this.props.selection.map((s) => ({label: String(s), value: s}));
         } else {
             selection = this.props.selection;
         }
 
         const noOptionsMessage = this.props.repoName ? 'No options' : 'Please select a repository first';
 
-        const {theme, ...props} = this.props;
+        const {theme, inputId, isMulti, onChange} = this.props;
 
         return (
             <Setting {...this.props}>
-                <ReactSelect
-                    {...props}
+                <ReactSelect<ReactSelectOption<Value>, boolean>
+                    inputId={inputId}
+                    isMulti={isMulti}
+                    menuPortalTarget={document.body}
+                    menuPlacement='auto'
+                    menuPosition='fixed'
+                    getOptionValue={(option) => String(option.value)}
                     isClearable={true}
                     placeholder={'Select...'}
                     noOptionsMessage={() => noOptionsMessage}
                     closeMenuOnSelect={!this.props.isMulti}
                     hideSelectedOptions={this.props.isMulti}
-                    onChange={this.onChange as any}
+                    onChange={onChange}
                     options={this.state.options}
                     value={selection}
                     isLoading={this.state.isLoading}

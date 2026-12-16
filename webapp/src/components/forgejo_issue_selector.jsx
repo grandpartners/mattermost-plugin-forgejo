@@ -18,28 +18,14 @@ export default class ForgejoIssueSelector extends PureComponent {
         theme: PropTypes.object.isRequired,
         onChange: PropTypes.func.isRequired,
         error: PropTypes.string,
-        value: PropTypes.object,
     };
 
-    constructor(props) {
-        super(props);
-
-        this.state = {invalid: false};
-    }
-
-    componentDidUpdate(prevProps, prevState) {
-        if (prevState.invalid && this.props.value !== prevProps.value) {
-            this.setState({invalid: false}); //eslint-disable-line react/no-did-update-set-state
-        }
-    }
-
-    handleIssueSearchTermChange = (inputValue) => {
-        return this.debouncedSearchIssues(inputValue);
-    };
+    state = {error: null};
 
     searchIssues = (text) => {
         const textEncoded = encodeURIComponent(text.trim().replace(/"/g, '\\"'));
 
+        this.setState({error: null});
         return Client.searchIssues(textEncoded).then((data) => {
             if (!Array.isArray(data)) {
                 return [];
@@ -54,25 +40,16 @@ export default class ForgejoIssueSelector extends PureComponent {
             });
         }).catch((e) => {
             this.setState({error: e});
+            return [];
         });
     };
 
     debouncedSearchIssues = debounce(this.searchIssues, searchDebounceDelay);
 
     onChange = (e) => {
-        const value = e ? e.value : '';
+        const value = e ? e.value : null;
         this.props.onChange(value);
     }
-
-    isValid = () => {
-        if (!this.props.required) {
-            return true;
-        }
-
-        const valid = this.props.value && this.props.value.toString().length !== 0;
-        this.setState({invalid: !valid});
-        return valid;
-    };
 
     render() {
         const {error} = this.props;
@@ -88,7 +65,10 @@ export default class ForgejoIssueSelector extends PureComponent {
         let issueError = null;
         if (error) {
             issueError = (
-                <p className='help-text error-text'>
+                <p
+                    role='alert'
+                    className='help-text error-text'
+                >
                     <span>{error}</span>
                 </p>
             );
@@ -108,16 +88,6 @@ export default class ForgejoIssueSelector extends PureComponent {
             );
         }
 
-        const requiredMsg = 'This field is required.';
-        let validationError = null;
-        if (this.props.required && this.state.invalid) {
-            validationError = (
-                <p className='help-text error-text'>
-                    <span>{requiredMsg}</span>
-                </p>
-            );
-        }
-
         return (
             <div className={'form-group margin-bottom x3'}>
                 {errComponent}
@@ -129,20 +99,19 @@ export default class ForgejoIssueSelector extends PureComponent {
                 </label>
                 {this.props.required && requiredStar}
                 <AsyncSelect
-                    name={'issue'}
+                    inputId='issue'
                     placeholder={'Search for issues containing text...'}
                     onChange={this.onChange}
                     required={true}
-                    disabled={false}
                     isMulti={false}
                     isClearable={true}
                     defaultOptions={true}
-                    loadOptions={this.handleIssueSearchTermChange}
+                    loadOptions={this.debouncedSearchIssues}
                     menuPortalTarget={document.body}
                     menuPlacement='auto'
+                    menuPosition='fixed'
                     styles={getStyleForReactSelect(this.props.theme)}
                 />
-                {validationError}
                 {issueError}
                 <div className={'help-text'}>
                     {'Returns issues sorted by most recently updated.'} <br/>

@@ -9,7 +9,6 @@ import ReactSelectSetting from '@/components/react_select_setting';
 export default class ForgejoRepoSelector extends PureComponent {
     static propTypes = {
         yourOrgs: PropTypes.array.isRequired,
-        yourReposByOrg: PropTypes.object,
         theme: PropTypes.object.isRequired,
         onChange: PropTypes.func.isRequired,
         value: PropTypes.string,
@@ -22,93 +21,55 @@ export default class ForgejoRepoSelector extends PureComponent {
         }).isRequired,
     };
 
-    static defaultProps = {
-        yourReposByOrg: {repos: []},
-    };
+    state = {org: '', repos: [], loading: false};
+    request = 0;
 
-    constructor(props) {
-        super(props);
-        this.state = {org: ''};
+    async componentDidMount() {
+        const request = ++this.request;
+        const {data} = await this.props.actions.getOrgs();
+        if (request === this.request && data?.length === 1) {
+            this.onChangeForOrg(null, data[0].login);
+        }
     }
 
-    componentDidMount() {
-        this.props.actions.getOrgs();
+    componentWillUnmount() {
+        this.request++;
     }
 
-    requiresOrgSelection = () => this.props.yourOrgs.length > 1;
+    onChangeForOrg = async (_, org) => {
+        const request = ++this.request;
+        this.props.onChange(null);
+        this.setState({org, repos: [], loading: true});
+        const {data} = await this.props.actions.getReposByOrg(org, this.props.currentChannelId);
 
-    getReposArray = () => {
-        const {yourReposByOrg} = this.props;
-
-        if (this.requiresOrgSelection() && !this.state.org) {
-            return [];
-        }
-
-        if (yourReposByOrg?.repos?.length > 0) {
-            return yourReposByOrg.repos;
-        }
-
-        if (yourReposByOrg?.defaultRepo) {
-            return [yourReposByOrg.defaultRepo];
-        }
-
-        return [];
-    }
-
-    componentDidUpdate(prevProps) {
-        const repos = this.getReposArray();
-        const defaultRepo = this.props.yourReposByOrg?.defaultRepo;
-        const prevDefaultRepo = prevProps.yourReposByOrg?.defaultRepo;
-
-        const orgSelectionRequired = this.requiresOrgSelection();
-        if (prevProps.yourOrgs !== this.props.yourOrgs && this.props.yourOrgs.length > 0) {
-            const hasSelectedOrg = this.props.yourOrgs.some((org) => org.login === this.state.org);
-
-            if (!orgSelectionRequired) {
-                const newOrg = this.props.yourOrgs[0].login;
-                if (this.state.org !== newOrg) {
-                    this.onChangeForOrg(null, newOrg);
-                }
-            } else if (!hasSelectedOrg && this.state.org) {
-                this.onChangeForOrg(null, '');
-            }
-        }
-
-        if (orgSelectionRequired && !this.state.org) {
+        // Ignore results for a previous organization, even if it was selected again.
+        if (request !== this.request) {
             return;
         }
-
-        if ((!this.props.value || (defaultRepo && defaultRepo.full_name !== prevDefaultRepo?.full_name)) && defaultRepo) {
-            this.onChangeForRepo(defaultRepo.name, defaultRepo.full_name);
-        } else if (!defaultRepo && !this.props.value && repos.length > 0) {
-            this.onChangeForRepo(repos[0].name, repos[0].full_name);
+        const repos = data?.repos || [];
+        const preferred = repos.find((repo) => repo.full_name === data.defaultRepo?.full_name);
+        const fallback = data?.defaultRepo;
+        if (!repos.length && fallback?.full_name && org.split(',').includes(fallback.full_name.split('/')[0])) {
+            this.setState({repos: [fallback], loading: false});
+            this.selectRepo(fallback);
+            return;
         }
-    }
+        this.setState({repos, loading: false});
+        this.selectRepo(preferred || repos[0]);
+    };
 
-    onChangeForOrg = (_, org) => {
-        const newOrg = org || '';
-        if (this.state.org !== newOrg) {
-            this.setState({org: newOrg});
-            if (newOrg) {
-                this.props.actions.getReposByOrg(newOrg, this.props.currentChannelId);
-            }
-            this.props.onChange(null);
-        }
-    }
+    selectRepo = (repo) => {
+        this.props.onChange(repo ? {name: repo.full_name, permissions: repo.permissions} : null);
+    };
 
     onChangeForRepo = (_, name) => {
-        const repos = this.getReposArray();
-
-        const repo = repos.find((r) => r.full_name === name);
-        if (repo) {
-            this.props.onChange({name, permissions: repo.permissions});
-        }
-    }
+        this.selectRepo(this.state.repos.find((repo) => repo.full_name === name));
+    };
 
     render() {
         const orgOptions = this.props.yourOrgs.map((org) => ({value: org.login, label: org.login}));
 
-        const repos = this.getReposArray();
+        const {repos} = this.state;
         const repoOptions = repos.map((repo) => ({value: repo.full_name, label: repo.name}));
 
         let orgSelector = null;
@@ -129,9 +90,8 @@ export default class ForgejoRepoSelector extends PureComponent {
                         key={'org'}
                         theme={this.props.theme}
                         addValidate={this.props.addValidate}
-                        formatGroupLabel='user repositories'
                         removeValidate={this.props.removeValidate}
-                        value={orgOptions.find((option) => option.value === this.state.org)}
+                        value={orgOptions.find((option) => option.value === this.state.org) || null}
                     />
                     <div
                         className='help-text'
@@ -155,11 +115,12 @@ export default class ForgejoRepoSelector extends PureComponent {
                     onChange={this.onChangeForRepo}
                     options={repoOptions}
                     isMulti={false}
-                    key={'repo'}
+                    key={this.state.org}
+                    isLoading={this.state.loading}
                     theme={this.props.theme}
                     addValidate={this.props.addValidate}
                     removeValidate={this.props.removeValidate}
-                    value={repoOptions.find((option) => option.value === this.props.value)}
+                    value={repoOptions.find((option) => option.value === this.props.value) || null}
                 />
                 <div className={'help-text'}>
                     {helperTextForRepoSelector}
