@@ -31,14 +31,24 @@ const (
 )
 
 func TestPostPushEvent(t *testing.T) {
+	push := &FPushEvent{
+		Repo:    &FRepository{FullName: github.String(MockOrgRepo), HTMLURL: github.String(GithubBaseURL + MockOrgRepo)},
+		Sender:  &FUser{Login: github.String(MockUserLogin)},
+		Ref:     github.String(MockEventReference),
+		Compare: github.String(GithubBaseURL + MockOrgRepo + "/compare/old...new"),
+		Commits: []*FHeadCommit{{ID: github.String("abcdef123456"), Message: github.String("Initial commit")}},
+	}
+	withoutCommits := *push
+	withoutCommits.Commits = nil
+
 	tests := []struct {
 		name      string
-		pushEvent *github.PushEvent
+		pushEvent *FPushEvent
 		setup     func(*plugintest.API, *mocks.MockKvStore)
 	}{
 		{
 			name:      "No subscription found",
-			pushEvent: GetMockPushEvent(),
+			pushEvent: push,
 			setup: func(_ *plugintest.API, mockKVStore *mocks.MockKvStore) {
 				mockKVStore.EXPECT().Get(SubscriptionsKey, mock.MatchedBy(func(val interface{}) bool {
 					_, ok := val.(**Subscriptions)
@@ -48,14 +58,14 @@ func TestPostPushEvent(t *testing.T) {
 		},
 		{
 			name:      "No commits found in event",
-			pushEvent: GetMockPushEventWithoutCommit(),
+			pushEvent: &withoutCommits,
 			setup: func(_ *plugintest.API, mockKVStore *mocks.MockKvStore) {
 				mockSubscription(mockKVStore)
 			},
 		},
 		{
 			name:      "Error creating post",
-			pushEvent: GetMockPushEvent(),
+			pushEvent: push,
 			setup: func(mockAPI *plugintest.API, mockKVStore *mocks.MockKvStore) {
 				mockSubscription(mockKVStore)
 				mockAPI.On("CreatePost", mock.Anything).Return(nil, &model.AppError{Message: "error creating post"}).Times(1)
@@ -64,7 +74,7 @@ func TestPostPushEvent(t *testing.T) {
 		},
 		{
 			name:      "Successful handle post push event",
-			pushEvent: GetMockPushEvent(),
+			pushEvent: push,
 			setup: func(mockAPI *plugintest.API, mockKVStore *mocks.MockKvStore) {
 				mockSubscription(mockKVStore)
 				mockAPI.On("CreatePost", mock.Anything).Return(&model.Post{}, nil).Times(1)
@@ -201,13 +211,13 @@ func TestPostDeleteEvent(t *testing.T) {
 func TestPostIssueCommentEvent(t *testing.T) {
 	tests := []struct {
 		name        string
-		event       *github.IssueCommentEvent
+		action      string
 		setup       func(*plugintest.API, *mocks.MockKvStore)
 		expectedErr string
 	}{
 		{
-			name:  "No subscriptions found",
-			event: GetMockIssueCommentEvent(actionCreated, "mockBody", "mockUser"),
+			name:   "No subscriptions found",
+			action: actionCreated,
 			setup: func(_ *plugintest.API, mockKVStore *mocks.MockKvStore) {
 				mockKVStore.EXPECT().Get(SubscriptionsKey, mock.MatchedBy(func(val interface{}) bool {
 					_, ok := val.(**Subscriptions)
@@ -216,23 +226,23 @@ func TestPostIssueCommentEvent(t *testing.T) {
 			},
 		},
 		{
-			name:  "Event action is not created",
-			event: GetMockIssueCommentEvent("edited", "mockBody", "mockUser"),
+			name:   "Event action is not created",
+			action: actionEdited,
 			setup: func(_ *plugintest.API, mockKVStore *mocks.MockKvStore) {
 				mockSubscription(mockKVStore)
 			},
 		},
 		{
-			name:  "Successful event handling with no label filtering",
-			event: GetMockIssueCommentEvent(actionCreated, "mockBody", "mockUser"),
+			name:   "Successful event handling with no label filtering",
+			action: actionCreated,
 			setup: func(mockAPI *plugintest.API, mockKVStore *mocks.MockKvStore) {
 				mockSubscription(mockKVStore)
 				mockAPI.On("CreatePost", mock.Anything).Return(&model.Post{}, nil).Times(1)
 			},
 		},
 		{
-			name:  "Error creating post",
-			event: GetMockIssueCommentEvent(actionCreated, "mockBody", "mockUser"),
+			name:   "Error creating post",
+			action: actionCreated,
 			setup: func(mockAPI *plugintest.API, mockKVStore *mocks.MockKvStore) {
 				mockSubscription(mockKVStore)
 				mockAPI.On("CreatePost", mock.Anything).Return(nil, &model.AppError{Message: "error creating post"}).Times(1)
@@ -240,8 +250,8 @@ func TestPostIssueCommentEvent(t *testing.T) {
 			},
 		},
 		{
-			name:  "Successful handle post issue comment event",
-			event: GetMockIssueCommentEvent(actionCreated, "mockBody", "mockUser"),
+			name:   "Successful handle post issue comment event",
+			action: actionCreated,
 			setup: func(mockAPI *plugintest.API, mockKVStore *mocks.MockKvStore) {
 				mockSubscription(mockKVStore)
 				mockAPI.On("CreatePost", mock.Anything).Return(&model.Post{}, nil).Times(1)
@@ -256,7 +266,13 @@ func TestPostIssueCommentEvent(t *testing.T) {
 			mockAPI.ExpectedCalls = nil
 			tc.setup(mockAPI, mockKVStore)
 
-			p.postIssueCommentEvent(tc.event)
+			p.postIssueCommentEvent(&FIssueCommentEvent{
+				Action:  github.String(tc.action),
+				Repo:    &FRepository{FullName: github.String(MockOrgRepo), HTMLURL: github.String(GithubBaseURL + MockOrgRepo)},
+				Sender:  &FUser{Login: github.String(MockUserLogin)},
+				Issue:   &FIssue{Number: github.Int(42), Title: github.String("Test issue")},
+				Comment: &FIssueComment{ID: github.Int(1), Body: github.String("mockBody")},
+			})
 
 			mockAPI.AssertExpectations(t)
 		})
@@ -473,7 +489,7 @@ func TestHandleCommentMentionNotification(t *testing.T) {
 			name:  "Error getting channel details",
 			event: GetMockIssueCommentEvent(actionCreated, "mention @otherUser", "mockUser"),
 			setup: func(_ *plugintest.API, mockKVStore *mocks.MockKvStore) {
-				mockKVStore.EXPECT().Get("otherUser_githubusername", mock.MatchedBy(func(val interface{}) bool {
+				mockKVStore.EXPECT().Get("otherUser"+forgejoUsernameKey, mock.MatchedBy(func(val interface{}) bool {
 					_, ok := val.(*[]uint8)
 					return ok
 				})).Return(nil).Times(1)
@@ -483,11 +499,11 @@ func TestHandleCommentMentionNotification(t *testing.T) {
 			name:  "Error getting channel details",
 			event: GetMockIssueCommentEvent(actionCreated, "mention @otherUser", "mockUser"),
 			setup: func(mockAPI *plugintest.API, mockKVStore *mocks.MockKvStore) {
-				mockKVStore.EXPECT().Get("otherUser_githubusername", mock.MatchedBy(func(val interface{}) bool {
+				mockKVStore.EXPECT().Get("otherUser"+forgejoUsernameKey, mock.MatchedBy(func(val interface{}) bool {
 					_, ok := val.(*[]uint8)
 					return ok
 				})).DoAndReturn(setByteValue("otherUserID")).Times(1)
-				mockKVStore.EXPECT().Get("otherUserID_githubtoken", mock.MatchedBy(func(val interface{}) bool {
+				mockKVStore.EXPECT().Get("otherUserID"+forgejoTokenKey, mock.MatchedBy(func(val interface{}) bool {
 					_, ok := val.(**ForgejoUserInfo)
 					return ok
 				})).Return(nil).Times(1)
@@ -498,11 +514,11 @@ func TestHandleCommentMentionNotification(t *testing.T) {
 			name:  "Error creating post",
 			event: GetMockIssueCommentEvent(actionCreated, "mention @otherUser", "mockUser"),
 			setup: func(mockAPI *plugintest.API, mockKVStore *mocks.MockKvStore) {
-				mockKVStore.EXPECT().Get("otherUser_githubusername", mock.MatchedBy(func(val interface{}) bool {
+				mockKVStore.EXPECT().Get("otherUser"+forgejoUsernameKey, mock.MatchedBy(func(val interface{}) bool {
 					_, ok := val.(*[]uint8)
 					return ok
 				})).DoAndReturn(setByteValue("otherUserID")).Times(1)
-				mockKVStore.EXPECT().Get("otherUserID_githubtoken", mock.MatchedBy(func(val interface{}) bool {
+				mockKVStore.EXPECT().Get("otherUserID"+forgejoTokenKey, mock.MatchedBy(func(val interface{}) bool {
 					_, ok := val.(**ForgejoUserInfo)
 					return ok
 				})).Return(nil).Times(1)
@@ -515,11 +531,11 @@ func TestHandleCommentMentionNotification(t *testing.T) {
 			name:  "Successful mention notification",
 			event: GetMockIssueCommentEvent(actionCreated, "mention @otherUser", "mockUser"),
 			setup: func(mockAPI *plugintest.API, mockKVStore *mocks.MockKvStore) {
-				mockKVStore.EXPECT().Get("otherUser_githubusername", mock.MatchedBy(func(val interface{}) bool {
+				mockKVStore.EXPECT().Get("otherUser"+forgejoUsernameKey, mock.MatchedBy(func(val interface{}) bool {
 					_, ok := val.(*[]uint8)
 					return ok
 				})).DoAndReturn(setByteValue("otherUserID")).Times(1)
-				mockKVStore.EXPECT().Get("otherUserID_githubtoken", mock.MatchedBy(func(val interface{}) bool {
+				mockKVStore.EXPECT().Get("otherUserID"+forgejoTokenKey, mock.MatchedBy(func(val interface{}) bool {
 					_, ok := val.(**ForgejoUserInfo)
 					return ok
 				})).Return(nil).Times(1)
@@ -562,7 +578,7 @@ func TestHandleCommentAuthorNotification(t *testing.T) {
 			name:  "Author not mapped to user ID",
 			event: GetMockIssueCommentEvent(actionCreated, "mockBody", "mockUser"),
 			setup: func(_ *plugintest.API, mockKVStore *mocks.MockKvStore) {
-				mockKVStore.EXPECT().Get("issueAuthor_githubusername", mock.MatchedBy(func(val interface{}) bool {
+				mockKVStore.EXPECT().Get("issueAuthor"+forgejoUsernameKey, mock.MatchedBy(func(val interface{}) bool {
 					_, ok := val.(*[]uint8)
 					return ok
 				})).Return(nil).Times(1)
@@ -572,7 +588,7 @@ func TestHandleCommentAuthorNotification(t *testing.T) {
 			name:  "Author has no permission to repo",
 			event: GetMockIssueCommentEvent(actionCreated, "mockBody", "mockUser"),
 			setup: func(_ *plugintest.API, mockKVStore *mocks.MockKvStore) {
-				mockKVStore.EXPECT().Get("issueAuthor_githubusername", mock.MatchedBy(func(val interface{}) bool {
+				mockKVStore.EXPECT().Get("issueAuthor"+forgejoUsernameKey, mock.MatchedBy(func(val interface{}) bool {
 					_, ok := val.(*[]uint8)
 					return ok
 				})).DoAndReturn(setByteValue("authorUserID")).Times(1)
@@ -582,7 +598,7 @@ func TestHandleCommentAuthorNotification(t *testing.T) {
 			name:  "Unhandled issue type",
 			event: GetMockIssueCommentEventWithURL(actionCreated, "mockBody", "mockUser", "https://mockurl.com/unhandledType/123"),
 			setup: func(mockAPI *plugintest.API, mockKVStore *mocks.MockKvStore) {
-				mockKVStore.EXPECT().Get("issueAuthor_githubusername", mock.MatchedBy(func(val interface{}) bool {
+				mockKVStore.EXPECT().Get("issueAuthor"+forgejoUsernameKey, mock.MatchedBy(func(val interface{}) bool {
 					_, ok := val.(*[]uint8)
 					return ok
 				})).DoAndReturn(setByteValue("authorUserID")).Times(1)
@@ -593,7 +609,7 @@ func TestHandleCommentAuthorNotification(t *testing.T) {
 			name:  "Error creating post",
 			event: GetMockIssueCommentEventWithURL(actionCreated, "mockBody", "mockUser", "https://mockurl.com/issues/123"),
 			setup: func(mockAPI *plugintest.API, mockKVStore *mocks.MockKvStore) {
-				mockKVStore.EXPECT().Get("issueAuthor_githubusername", mock.MatchedBy(func(val interface{}) bool {
+				mockKVStore.EXPECT().Get("issueAuthor"+forgejoUsernameKey, mock.MatchedBy(func(val interface{}) bool {
 					_, ok := val.(*[]uint8)
 					return ok
 				})).DoAndReturn(setByteValue("authorUserID")).Times(1)
@@ -601,7 +617,7 @@ func TestHandleCommentAuthorNotification(t *testing.T) {
 					_, ok := val.(*[]uint8)
 					return ok
 				})).Return(nil).Times(1)
-				mockKVStore.EXPECT().Get("authorUserID_githubtoken", mock.MatchedBy(func(val interface{}) bool {
+				mockKVStore.EXPECT().Get("authorUserID"+forgejoTokenKey, mock.MatchedBy(func(val interface{}) bool {
 					_, ok := val.(**ForgejoUserInfo)
 					return ok
 				})).Return(nil).Times(1)
@@ -613,7 +629,7 @@ func TestHandleCommentAuthorNotification(t *testing.T) {
 			name:  "Successful notification",
 			event: GetMockIssueCommentEventWithURL(actionCreated, "mockBody", "mockUser", "https://mockurl.com/issues/123"),
 			setup: func(mockAPI *plugintest.API, mockKVStore *mocks.MockKvStore) {
-				mockKVStore.EXPECT().Get("issueAuthor_githubusername", mock.MatchedBy(func(val interface{}) bool {
+				mockKVStore.EXPECT().Get("issueAuthor"+forgejoUsernameKey, mock.MatchedBy(func(val interface{}) bool {
 					_, ok := val.(*[]uint8)
 					return ok
 				})).DoAndReturn(setByteValue("authorUserID")).Times(1)
@@ -621,7 +637,7 @@ func TestHandleCommentAuthorNotification(t *testing.T) {
 					_, ok := val.(*[]uint8)
 					return ok
 				})).Return(nil).Times(1)
-				mockKVStore.EXPECT().Get("authorUserID_githubtoken", mock.MatchedBy(func(val interface{}) bool {
+				mockKVStore.EXPECT().Get("authorUserID"+forgejoTokenKey, mock.MatchedBy(func(val interface{}) bool {
 					_, ok := val.(**ForgejoUserInfo)
 					return ok
 				})).Return(nil).Times(1)
@@ -661,7 +677,7 @@ func TestHandleCommentAssigneeNotification(t *testing.T) {
 			name:  "Assignee is the author",
 			event: GetMockIssueCommentEventWithAssignees("issues", actionCreated, "mockBody", "assigneeUser", []string{"assigneeUser"}),
 			setup: func(_ *plugintest.API, mockKVStore *mocks.MockKvStore) {
-				mockKVStore.EXPECT().Get("assigneeUser_githubusername", mock.MatchedBy(func(val interface{}) bool {
+				mockKVStore.EXPECT().Get("assigneeUser"+forgejoUsernameKey, mock.MatchedBy(func(val interface{}) bool {
 					_, ok := val.(*[]uint8)
 					return ok
 				})).Return(nil).Times(1)
@@ -671,7 +687,7 @@ func TestHandleCommentAssigneeNotification(t *testing.T) {
 			name:  "Issue author is assignee",
 			event: GetMockIssueCommentEventWithAssignees("issues", actionCreated, "mockBody", "assigneeUser", []string{"issueAuthor"}),
 			setup: func(mockAPI *plugintest.API, mockKVStore *mocks.MockKvStore) {
-				mockKVStore.EXPECT().Get("issueAuthor_githubusername", mock.MatchedBy(func(val interface{}) bool {
+				mockKVStore.EXPECT().Get("issueAuthor"+forgejoUsernameKey, mock.MatchedBy(func(val interface{}) bool {
 					_, ok := val.(*[]uint8)
 					return ok
 				})).DoAndReturn(setByteValue("issueAuthor")).Times(1)
@@ -681,7 +697,7 @@ func TestHandleCommentAssigneeNotification(t *testing.T) {
 			name:  "Assignee is the sender",
 			event: GetMockIssueCommentEventWithAssignees("issues", actionCreated, "mockBody", "mockUser", []string{"mockUser"}),
 			setup: func(_ *plugintest.API, mockKVStore *mocks.MockKvStore) {
-				mockKVStore.EXPECT().Get("mockUser_githubusername", mock.MatchedBy(func(val interface{}) bool {
+				mockKVStore.EXPECT().Get("mockUser"+forgejoUsernameKey, mock.MatchedBy(func(val interface{}) bool {
 					_, ok := val.(*[]uint8)
 					return ok
 				})).Return(nil).Times(1)
@@ -691,11 +707,11 @@ func TestHandleCommentAssigneeNotification(t *testing.T) {
 			name:  "Comment mentions assignee (self-mention)",
 			event: GetMockIssueCommentEventWithAssignees("issues", actionCreated, "mention @assigneeUser", "mockUser", []string{"assigneeUser"}),
 			setup: func(_ *plugintest.API, mockKVStore *mocks.MockKvStore) {
-				mockKVStore.EXPECT().Get("assigneeUser_githubusername", mock.MatchedBy(func(val interface{}) bool {
+				mockKVStore.EXPECT().Get("assigneeUser"+forgejoUsernameKey, mock.MatchedBy(func(val interface{}) bool {
 					_, ok := val.(*[]uint8)
 					return ok
 				})).DoAndReturn(setByteValue("assigneeUserID")).Times(1)
-				mockKVStore.EXPECT().Get("assigneeUserID_githubtoken", mock.MatchedBy(func(val interface{}) bool {
+				mockKVStore.EXPECT().Get("assigneeUserID"+forgejoTokenKey, mock.MatchedBy(func(val interface{}) bool {
 					_, ok := val.(**ForgejoUserInfo)
 					return ok
 				})).Return(nil).Times(1)
@@ -705,11 +721,11 @@ func TestHandleCommentAssigneeNotification(t *testing.T) {
 			name:  "No permission to the repo",
 			event: GetMockIssueCommentEventWithAssignees("issues", actionCreated, "mockBody", "mockUser", []string{"assigneeUser"}),
 			setup: func(_ *plugintest.API, mockKVStore *mocks.MockKvStore) {
-				mockKVStore.EXPECT().Get("assigneeUser_githubusername", mock.MatchedBy(func(val interface{}) bool {
+				mockKVStore.EXPECT().Get("assigneeUser"+forgejoUsernameKey, mock.MatchedBy(func(val interface{}) bool {
 					_, ok := val.(*[]uint8)
 					return ok
 				})).DoAndReturn(setByteValue("assigneeUserID")).Times(1)
-				mockKVStore.EXPECT().Get("assigneeUserID_githubtoken", mock.MatchedBy(func(val interface{}) bool {
+				mockKVStore.EXPECT().Get("assigneeUserID"+forgejoTokenKey, mock.MatchedBy(func(val interface{}) bool {
 					_, ok := val.(**ForgejoUserInfo)
 					return ok
 				})).Return(nil).Times(1)
@@ -745,7 +761,7 @@ func TestHandlePullRequestNotification(t *testing.T) {
 			name:  "Review requested with no repo permission",
 			event: GetMockPullRequestEvent("review_requested", "mockRepo", true, "senderUser", "requestedReviewer", ""),
 			setup: func(_ *plugintest.API, mockKVStore *mocks.MockKvStore) {
-				mockKVStore.EXPECT().Get("requestedReviewer_githubusername", mock.MatchedBy(func(val interface{}) bool {
+				mockKVStore.EXPECT().Get("requestedReviewer"+forgejoUsernameKey, mock.MatchedBy(func(val interface{}) bool {
 					_, ok := val.(*[]uint8)
 					return ok
 				})).Return(nil).Times(1)
@@ -760,11 +776,11 @@ func TestHandlePullRequestNotification(t *testing.T) {
 			name:  "Pull request closed successfully",
 			event: GetMockPullRequestEvent(actionClosed, "mockRepo", false, "authorUser", "senderUser", ""),
 			setup: func(mockAPI *plugintest.API, mockKVStore *mocks.MockKvStore) {
-				mockKVStore.EXPECT().Get("senderUser_githubusername", mock.MatchedBy(func(val interface{}) bool {
+				mockKVStore.EXPECT().Get("senderUser"+forgejoUsernameKey, mock.MatchedBy(func(val interface{}) bool {
 					_, ok := val.(*[]uint8)
 					return ok
 				})).DoAndReturn(setByteValue("authorUserID")).Times(1)
-				mockKVStore.EXPECT().Get("authorUserID_githubtoken", mock.MatchedBy(func(val interface{}) bool {
+				mockKVStore.EXPECT().Get("authorUserID"+forgejoTokenKey, mock.MatchedBy(func(val interface{}) bool {
 					_, ok := val.(**ForgejoUserInfo)
 					return ok
 				})).Return(nil).Times(1)
@@ -776,7 +792,7 @@ func TestHandlePullRequestNotification(t *testing.T) {
 			name:  "Pull request reopened with no repo permission",
 			event: GetMockPullRequestEvent(actionReopened, "mockRepo", true, "authorUser", "senderUser", ""),
 			setup: func(_ *plugintest.API, mockKVStore *mocks.MockKvStore) {
-				mockKVStore.EXPECT().Get("senderUser_githubusername", mock.MatchedBy(func(val interface{}) bool {
+				mockKVStore.EXPECT().Get("senderUser"+forgejoUsernameKey, mock.MatchedBy(func(val interface{}) bool {
 					_, ok := val.(*[]uint8)
 					return ok
 				})).Return(nil).Times(1)
@@ -791,13 +807,13 @@ func TestHandlePullRequestNotification(t *testing.T) {
 			name:  "Pull request assigned successfully",
 			event: GetMockPullRequestEvent(actionAssigned, "mockRepo", false, "senderUser", "assigneeUser", "assigneeUser"),
 			setup: func(mockAPI *plugintest.API, mockKVStore *mocks.MockKvStore) {
-				mockKVStore.EXPECT().Get("assigneeUser_githubusername", mock.MatchedBy(func(val interface{}) bool {
+				mockKVStore.EXPECT().Get("assigneeUser"+forgejoUsernameKey, mock.MatchedBy(func(val interface{}) bool {
 					_, ok := val.(*[]uint8)
 					return ok
 				})).DoAndReturn(setByteValue("assigneeUserID")).Times(1)
 				mockAPI.On("GetDirectChannel", "assigneeUserID", "mockBotID").Return(&model.Channel{Id: "mockChannelID"}, nil)
 				mockAPI.On("CreatePost", mock.Anything).Return(&model.Post{}, nil).Times(1)
-				mockKVStore.EXPECT().Get("assigneeUserID_githubtoken", mock.MatchedBy(func(val interface{}) bool {
+				mockKVStore.EXPECT().Get("assigneeUserID"+forgejoTokenKey, mock.MatchedBy(func(val interface{}) bool {
 					_, ok := val.(**ForgejoUserInfo)
 					return ok
 				})).Return(nil).Times(1)
@@ -807,13 +823,13 @@ func TestHandlePullRequestNotification(t *testing.T) {
 			name:  "Review requested with valid user ID",
 			event: GetMockPullRequestEvent("review_requested", "mockRepo", false, "senderUser", "requestedReviewer", ""),
 			setup: func(mockAPI *plugintest.API, mockKVStore *mocks.MockKvStore) {
-				mockKVStore.EXPECT().Get("requestedReviewer_githubusername", mock.MatchedBy(func(val interface{}) bool {
+				mockKVStore.EXPECT().Get("requestedReviewer"+forgejoUsernameKey, mock.MatchedBy(func(val interface{}) bool {
 					_, ok := val.(*[]uint8)
 					return ok
 				})).DoAndReturn(setByteValue("requestedUserID")).Times(1)
 				mockAPI.On("GetDirectChannel", "requestedUserID", "mockBotID").Return(&model.Channel{Id: "mockChannelID"}, nil)
 				mockAPI.On("CreatePost", mock.Anything).Return(&model.Post{}, nil).Times(1)
-				mockKVStore.EXPECT().Get("requestedUserID_githubtoken", mock.MatchedBy(func(val interface{}) bool {
+				mockKVStore.EXPECT().Get("requestedUserID"+forgejoTokenKey, mock.MatchedBy(func(val interface{}) bool {
 					_, ok := val.(**ForgejoUserInfo)
 					return ok
 				})).Return(nil).Times(1)
@@ -861,11 +877,11 @@ func TestHandleIssueNotification(t *testing.T) {
 			name:  "issue closed successfully",
 			event: GetMockIssuesEvent(actionClosed, MockRepo, true, "authorUser", "senderUser", ""),
 			setup: func() {
-				mockKvStore.EXPECT().Get("authorUser_githubusername", mock.MatchedBy(func(val interface{}) bool {
+				mockKvStore.EXPECT().Get("authorUser"+forgejoUsernameKey, mock.MatchedBy(func(val interface{}) bool {
 					_, ok := val.(*[]uint8)
 					return ok
 				})).DoAndReturn(setByteValue("authorUserID")).Times(1)
-				mockKvStore.EXPECT().Get("authorUserID_githubtoken", mock.MatchedBy(func(val interface{}) bool {
+				mockKvStore.EXPECT().Get("authorUserID"+forgejoTokenKey, mock.MatchedBy(func(val interface{}) bool {
 					_, ok := val.(**ForgejoUserInfo)
 					return ok
 				})).Return(nil).Times(1)
@@ -875,7 +891,7 @@ func TestHandleIssueNotification(t *testing.T) {
 			name:  "issue reopened with no repo permission",
 			event: GetMockIssuesEvent(actionReopened, MockRepo, true, "authorUser", "senderUser", ""),
 			setup: func() {
-				mockKvStore.EXPECT().Get("authorUser_githubusername", mock.MatchedBy(func(val interface{}) bool {
+				mockKvStore.EXPECT().Get("authorUser"+forgejoUsernameKey, mock.MatchedBy(func(val interface{}) bool {
 					_, ok := val.(*[]uint8)
 					return ok
 				})).Return(nil).Times(1)
@@ -890,7 +906,7 @@ func TestHandleIssueNotification(t *testing.T) {
 			name:  "issue assigned successfully",
 			event: GetMockIssuesEvent(actionAssigned, MockRepo, false, "senderUser", "assigneeUser", "assigneeUser"),
 			setup: func() {
-				mockKvStore.EXPECT().Get("assigneeUser_githubusername", mock.MatchedBy(func(val interface{}) bool {
+				mockKvStore.EXPECT().Get("assigneeUser"+forgejoUsernameKey, mock.MatchedBy(func(val interface{}) bool {
 					_, ok := val.(*[]uint8)
 					return ok
 				})).DoAndReturn(setByteValue("assigneeUserID")).Times(1)
@@ -900,7 +916,7 @@ func TestHandleIssueNotification(t *testing.T) {
 			name:  "issue assigned with no repo permission for assignee",
 			event: GetMockIssuesEvent(actionAssigned, MockRepo, true, "senderUser", "demoassigneeUser", "assigneeUser"),
 			setup: func() {
-				mockKvStore.EXPECT().Get("assigneeUser_githubusername", mock.MatchedBy(func(val interface{}) bool {
+				mockKvStore.EXPECT().Get("assigneeUser"+forgejoUsernameKey, mock.MatchedBy(func(val interface{}) bool {
 					_, ok := val.(*[]uint8)
 					return ok
 				})).DoAndReturn(setByteValue("assigneeUserID")).Times(1)
@@ -949,7 +965,7 @@ func TestHandlePullRequestReviewNotification(t *testing.T) {
 			name:  "review with author not mapped to user ID",
 			event: GetMockPullRequestReviewEvent(actionSubmitted, "approved", MockRepo, false, "unknownAuthor", "reviewerUser"),
 			setup: func() {
-				mockKvStore.EXPECT().Get("reviewerUser_githubusername", mock.MatchedBy(func(val interface{}) bool {
+				mockKvStore.EXPECT().Get("reviewerUser"+forgejoUsernameKey, mock.MatchedBy(func(val interface{}) bool {
 					_, ok := val.(*[]uint8)
 					return ok
 				})).Return(nil).Times(1)
@@ -959,11 +975,11 @@ func TestHandlePullRequestReviewNotification(t *testing.T) {
 			name:  "private repo, no permission for author",
 			event: GetMockPullRequestReviewEvent(actionSubmitted, "approved", MockRepo, true, "authorUser", "reviewerUser"),
 			setup: func() {
-				mockKvStore.EXPECT().Get("reviewerUser_githubusername", mock.MatchedBy(func(val interface{}) bool {
+				mockKvStore.EXPECT().Get("reviewerUser"+forgejoUsernameKey, mock.MatchedBy(func(val interface{}) bool {
 					_, ok := val.(*[]uint8)
 					return ok
 				})).DoAndReturn(setByteValue("authorUserID")).Times(1)
-				mockKvStore.EXPECT().Get("authorUserID_githubtoken", mock.MatchedBy(func(val interface{}) bool {
+				mockKvStore.EXPECT().Get("authorUserID"+forgejoTokenKey, mock.MatchedBy(func(val interface{}) bool {
 					_, ok := val.(**ForgejoUserInfo)
 					return ok
 				})).DoAndReturn(setByteValue("authorUserID")).Times(1)
@@ -973,13 +989,13 @@ func TestHandlePullRequestReviewNotification(t *testing.T) {
 			name:  "successful review notification",
 			event: GetMockPullRequestReviewEvent(actionSubmitted, "approved", MockRepo, false, "authorUser", "reviewerUser"),
 			setup: func() {
-				mockKvStore.EXPECT().Get("reviewerUser_githubusername", mock.MatchedBy(func(val interface{}) bool {
+				mockKvStore.EXPECT().Get("reviewerUser"+forgejoUsernameKey, mock.MatchedBy(func(val interface{}) bool {
 					_, ok := val.(*[]uint8)
 					return ok
 				})).DoAndReturn(setByteValue("authorUserID")).Times(1)
 				mockAPI.On("GetDirectChannel", "authorUserID", "mockBotID").Return(nil, &model.AppError{Message: "error getting channel"}).Times(1)
 				mockAPI.On("LogWarn", "Couldn't get bot's DM channel", "userID", "authorUserID", "error", "error getting channel")
-				mockKvStore.EXPECT().Get("authorUserID_githubtoken", mock.MatchedBy(func(val interface{}) bool {
+				mockKvStore.EXPECT().Get("authorUserID"+forgejoTokenKey, mock.MatchedBy(func(val interface{}) bool {
 					_, ok := val.(**ForgejoUserInfo)
 					return ok
 				})).Return(nil).Times(1)
@@ -1308,11 +1324,11 @@ func newPlugin(userID string, gitHubURL string) *Plugin {
 		},
 	})
 	p.setConfiguration(&Configuration{
-		EncryptionKey:       encryptionKey,
-		ForgejoOrg:          gitHubOrginization,
-		WebhookSecret:       webhookSecret,
-		BaseURL:             gitHubURL,
-		UploadURL:           gitHubURL,
+		EncryptionKey: encryptionKey,
+		ForgejoOrg:    gitHubOrginization,
+		WebhookSecret: webhookSecret,
+		BaseURL:       gitHubURL,
+		UploadURL:     gitHubURL,
 	})
 
 	_ = p.AddSubscription(
@@ -1348,16 +1364,14 @@ func mockGitHubServer(user string) *httptest.Server {
 func TestIncludeOnlyOrgMembers(t *testing.T) {
 	tests := []struct {
 		name         string
-		user         github.User
+		user         string
 		subscription Subscription
 		expectWarn   bool
 		want         bool
 	}{
 		{
 			name: "IncludeOnlyOrgMembers flag is false",
-			user: github.User{
-				Login: github.String(orgMember),
-			},
+			user: orgMember,
 			subscription: Subscription{
 				Flags: SubscriptionFlags{IncludeOnlyOrgMembers: false},
 			},
@@ -1366,9 +1380,7 @@ func TestIncludeOnlyOrgMembers(t *testing.T) {
 		},
 		{
 			name: "Failed to get Forgejo Client",
-			user: github.User{
-				Login: github.String(orgMember),
-			},
+			user: orgMember,
 			subscription: Subscription{
 				CreatorID: model.NewId(),
 				Flags:     SubscriptionFlags{IncludeOnlyOrgMembers: true},
@@ -1381,8 +1393,8 @@ func TestIncludeOnlyOrgMembers(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Helper()
-			user := *tt.user.Login
-			server := mockGitHubServer(user)
+			server := mockGitHubServer(tt.user)
+			defer server.Close()
 			gitHubPlugin := newPlugin(model.NewId(), server.URL)
 			api := plugintest.NewAPI(t)
 			if tt.expectWarn {
@@ -1391,7 +1403,7 @@ func TestIncludeOnlyOrgMembers(t *testing.T) {
 			gitHubPlugin.SetAPI(api)
 			gitHubPlugin.client = pluginapi.NewClient(gitHubPlugin.API, gitHubPlugin.Driver)
 
-			got := gitHubPlugin.shouldDenyEventDueToNotOrgMember(&tt.user, &tt.subscription)
+			got := gitHubPlugin.shouldDenyEventDueToNotOrgMember(tt.user, &tt.subscription)
 			assert.Equal(t, tt.want, got)
 		})
 	}

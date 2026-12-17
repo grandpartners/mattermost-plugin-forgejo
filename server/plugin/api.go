@@ -813,6 +813,7 @@ func getRequestResponse(c *UserContext, forgejoClient *http.Client, requestURL s
 		c.Log.WithError(err).Warnf("Failed Forgejo issues request")
 		return nil
 	}
+	defer response.Body.Close()
 
 	var result []FIssue
 	if err := json.NewDecoder(response.Body).Decode(&result); err != nil {
@@ -1507,25 +1508,10 @@ func (p *Plugin) fetchPRDetails(c *UserContext, client *github.Client, prURL str
 	var mergeable bool
 	// Initialize to a non-nil slice to simplify JSON handling semantics
 	requestedReviewers := []*string{}
-	//TODO: commented cause of bug in request that always return empty data
-	//reviewsList := []*github.PullRequestReview{}
 
 	repoOwner, repoName := getRepoOwnerAndNameFromURL(prURL)
 
 	var wg sync.WaitGroup
-
-	// Fetch reviews
-	//TODO: commented cause of bug in request that always return empty data
-	//wg.Add(1)
-	//go func() {
-	//	defer wg.Done()
-	//	fetchedReviews, err := fetchReviews(c, client, repoOwner, repoName, prNumber)
-	//	if err != nil {
-	//		c.Log.WithError(err).Warnf("Failed to fetch reviews for PR details")
-	//		return
-	//	}
-	//	reviewsList = fetchedReviews
-	//}()
 
 	// Fetch reviewers and status
 	wg.Add(1)
@@ -1563,16 +1549,6 @@ func (p *Plugin) fetchPRDetails(c *UserContext, client *github.Client, prURL str
 		RequestedReviewers: requestedReviewers,
 		Reviews:            []string{},
 	}
-}
-
-func fetchReviews(c *UserContext, client *github.Client, repoOwner string, repoName string, number int) ([]*github.PullRequestReview, error) {
-	reviewsList, _, err := client.PullRequests.ListReviews(c.Ctx, repoOwner, repoName, number, nil)
-
-	if err != nil {
-		return []*github.PullRequestReview{}, errors.Wrap(err, "could not list reviews")
-	}
-
-	return reviewsList, nil
 }
 
 func getRepoOwnerAndNameFromURL(url string) (string, string) {
@@ -2720,7 +2696,6 @@ func (p *Plugin) createIssue(c *UserContext, w http.ResponseWriter, r *http.Requ
 	baseURL := config.getBaseURL()
 
 	githubClient := p.githubConnectUser(c.Context.Ctx, c.GHInfo)
-	var rawResp *http.Response
 	var result *github.Issue
 	var labelIDs []int64
 	var respBody []byte
@@ -2773,7 +2748,7 @@ func (p *Plugin) createIssue(c *UserContext, w http.ResponseWriter, r *http.Requ
 		}
 		req.Header.Set("Content-Type", "application/json")
 
-		rawResp, err = githubClient.Client().Do(req)
+		rawResp, err := githubClient.Client().Do(req)
 		if err != nil {
 			return err
 		}
@@ -2805,7 +2780,7 @@ func (p *Plugin) createIssue(c *UserContext, w http.ResponseWriter, r *http.Requ
 
 		return nil
 	}); cErr != nil {
-		if rawResp != nil && rawResp.StatusCode == http.StatusGone {
+		if statusCode == http.StatusGone {
 			p.writeAPIError(w, &APIErrorResponse{ID: "", Message: "Issues are disabled on this repository.", StatusCode: http.StatusMethodNotAllowed})
 			return
 		}

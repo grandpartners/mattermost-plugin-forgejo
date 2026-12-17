@@ -94,7 +94,7 @@ func TestGetToken(t *testing.T) {
 		token := &oauth2.Token{
 			AccessToken:  "abcdef",
 			RefreshToken: "cdfafasd",
-			Expiry:       time.Now().Truncate(time.Microsecond),
+			Expiry:       time.Date(2030, time.January, 2, 3, 4, 5, 123456000, time.UTC),
 		}
 
 		b := new(bytes.Buffer)

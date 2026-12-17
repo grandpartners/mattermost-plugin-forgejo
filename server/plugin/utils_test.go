@@ -26,10 +26,13 @@ func TestSplitMessageByMaxPostSize(t *testing.T) {
 
 func TestSplitMessageWithPrefix(t *testing.T) {
 	parts := splitMessageWithPrefix("first\nsecond", 30)
-	assert.Equal(t, []string{"(part 1/1)\nfirst\nsecond"}, parts)
+	assert.Equal(t, []string{"first\nsecond"}, parts)
 
 	parts = splitMessageWithPrefix("first\nsecond", 10)
-	assert.Equal(t, []string{"(part 1/2)\nfirst\n", "(part 2/2)\nsecond"}, parts)
+	assert.Equal(t, []string{"first\n", "second"}, parts)
+
+	parts = splitMessageWithPrefix("first long line\nsecond long line\nthird long line", 37)
+	assert.Equal(t, []string{"(part 1/3)\nfirst long line\n", "(part 2/3)\nsecond long line\n", "(part 3/3)\nthird long line"}, parts)
 }
 
 func TestParseGitHubUsernameFromText(t *testing.T) {
@@ -66,12 +69,12 @@ func TestFixGithubNotificationSubjectURL(t *testing.T) {
 		Expected string
 		IssueNum string
 	}{
-		{Text: "https://code.syn.st/api/v1/repos/jwilander/mattermost-webapp/issues/123", Expected: "https://forgejo.com/jwilander/mattermost-webapp/issues/123"},
-		{Text: "https://code.syn.st/api/v1/repos/jwilander/mattermost-webapp/pulls/123", Expected: "https://forgejo.com/jwilander/mattermost-webapp/pull/123"},
+		{Text: "https://code.syn.st/api/v1/repos/jwilander/mattermost-webapp/issues/123", Expected: "https://code.syn.st/jwilander/mattermost-webapp/issues/123"},
+		{Text: "https://code.syn.st/api/v1/repos/jwilander/mattermost-webapp/pulls/123", Expected: "https://code.syn.st/jwilander/mattermost-webapp/pull/123"},
 		{Text: "https://enterprise.code.syn.st/api/v1/jwilander/mattermost-webapp/issues/123", Expected: "https://enterprise.code.syn.st/jwilander/mattermost-webapp/issues/123"},
 		{Text: "https://enterprise.code.syn.st/api/v1/jwilander/mattermost-webapp/pull/123", Expected: "https://enterprise.code.syn.st/jwilander/mattermost-webapp/pull/123"},
-		{Text: "https://code.syn.st/api/v1/repos/mattermost/mattermost-server/commits/cc6c385d3e8903546fc6fc856bf468ad09b70913", Expected: "https://forgejo.com/mattermost/mattermost-server/commit/cc6c385d3e8903546fc6fc856bf468ad09b70913"},
-		{Text: "https://code.syn.st/api/v1/repos/user/rate_my_cakes/issues/comments/655139214", Expected: "https://forgejo.com/user/rate_my_cakes/issues/4#issuecomment-655139214", IssueNum: "4"},
+		{Text: "https://code.syn.st/api/v1/repos/mattermost/mattermost-server/commits/cc6c385d3e8903546fc6fc856bf468ad09b70913", Expected: "https://code.syn.st/mattermost/mattermost-server/commit/cc6c385d3e8903546fc6fc856bf468ad09b70913"},
+		{Text: "https://code.syn.st/api/v1/repos/user/rate_my_cakes/issues/comments/655139214", Expected: "https://code.syn.st/user/rate_my_cakes/issues/4#issuecomment-655139214", IssueNum: "4"},
 	}
 
 	for _, tc := range tcs {
@@ -261,7 +264,7 @@ func TestGetToDoDisplayText(t *testing.T) {
 				"",
 				nil,
 			},
-			want: "* [mattermost/repo](https://forgejo.com/mattermost/repo) : [Issue title with less than 80 characters](https://forgejo.com/mattermost/repo/issues/42)\n",
+			want: "* [mattermost/repo](https://forgejo.com/mattermost/repo) [Issue title with less than 80 characters](https://forgejo.com/mattermost/repo/issues/42)\n",
 		},
 		{
 			name: "title longer than threshold, multi-word repo name & Issue notification type",
@@ -271,10 +274,10 @@ func TestGetToDoDisplayText(t *testing.T) {
 				"Issue",
 				nil,
 			},
-			want: "* [mattermost/...github](https://forgejo.com/mattermost/mattermost-plugin-github) Issue : [This is an issue title which has with more than 80 characters and is completely...](https://forgejo.com/mattermost/mattermost-plugin-github/issues/42)\n",
+			want: "* [mattermost/...github](https://forgejo.com/mattermost/mattermost-plugin-github) Issue [This is an issue title which has with more than 80...](https://forgejo.com/mattermost/mattermost-plugin-github/issues/42)\n",
 		},
 		{
-			name: "title longer than threshold, multi-word repo name & Issue notification type",
+			name: "discussion without a URL, repository provided",
 			in: input{
 				"Test discussion title!",
 				"",
@@ -287,7 +290,7 @@ func TestGetToDoDisplayText(t *testing.T) {
 					Name: model.NewPointer("mattermost-plugin-github"),
 				},
 			},
-			want: "* [mattermost/...github](https://forgejo.com/mattermost/mattermost-plugin-github) Discussion : Test discussion title!\n",
+			want: "* [mattermost/...github](https://forgejo.com/mattermost/mattermost-plugin-github) Discussion Test discussion title!\n",
 		},
 	}
 

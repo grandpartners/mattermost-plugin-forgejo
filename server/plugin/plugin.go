@@ -545,12 +545,15 @@ func (p *Plugin) MessageWillBePosted(c *plugin.Context, post *model.Post) (*mode
 
 func (p *Plugin) getOAuthConfig() (*oauth2.Config, error) {
 	oauthConfig, err := getOauthConfig(p.getConfiguration())
+	if err != nil {
+		return nil, err
+	}
 	redirectURL, err := buildPluginURL(p.client, "oauth", "complete")
 	if err != nil {
 		return nil, errors.Wrap(err, "failed to create PluginURL")
 	}
 	oauthConfig.RedirectURL = redirectURL
-	return oauthConfig, err
+	return oauthConfig, nil
 }
 
 func getOauthConfig(config *Configuration) (*oauth2.Config, error) {
@@ -967,6 +970,8 @@ func makeForgejoRequest[T any](p *Plugin, forgejoClient *http.Client, requestURL
 		var empty T
 		return empty
 	}
+
+	defer response.Body.Close()
 
 	var result T
 	if err := json.NewDecoder(response.Body).Decode(&result); err != nil {
