@@ -21,6 +21,6 @@ node check-locked-issue.mjs
 
 On December 17, 2026, `make test` passed all 450 Go tests and 28 Jest tests with Go 1.24.6 and Node.js 24.22.3. `make check-style` passed, including both vet runs and `golangci-lint` with zero findings. The server tests now exercise the Forgejo webhook types, username matcher, storage keys and notification formats. `TestGetToken/Valid` also passed independently under `Etc/UTC`, `America/Los_Angeles` and `Asia/Kathmandu`.
 
-## Separate task · Reconcile Go module files
+## Resolved · Go module consistency in CI
 
-`go mod tidy -diff` exits with status 1 on Go 1.24.6. Its output is identical on `91893a5` and after the test and lint fixes. It removes the unused `github.com/shurcooL/githubv4` and `github.com/shurcooL/graphql` requirements and checksums and adds a final newline to `go.sum`. A separate dependency cleanup should run `go mod tidy`, review the two module files and confirm that `go mod tidy -diff` exits with status 0. The webapp migration leaves those files unchanged.
+`go mod tidy` removed the unused `github.com/shurcooL/githubv4` and `github.com/shurcooL/graphql` requirements and checksums. On Go 1.24.6, `go mod tidy -diff` now exits with status 0 and `go mod verify` passes.
