@@ -5,18 +5,19 @@ import {connect} from 'react-redux';
 import {bindActionCreators} from 'redux';
 import {getPost} from 'mattermost-redux/selectors/entities/posts';
 
-import manifest from '@/manifest';
+import {issueSubmissionKey, getPluginState} from '@/selectors';
 import {closeCreateIssueModal, createIssue} from '@/actions';
 
 import CreateIssueModal from './create_issue';
 
 const mapStateToProps = (state) => {
-    const {id: pluginId} = manifest;
-    const {postId, title, channelId} = state[`plugins-${pluginId}`].createIssueModal;
+    const plugin = getPluginState(state);
+    const {postId, title, channelId} = plugin.createIssueModal;
     const post = (postId) ? getPost(state, postId) : null;
 
     return {
-        visible: state[`plugins-${pluginId}`].isCreateIssueModalVisible,
+        submitting: plugin.pendingSubmissions.includes(issueSubmissionKey(postId, channelId)),
+        visible: plugin.isCreateIssueModalVisible,
         post,
         title,
         channelId,

@@ -3,7 +3,7 @@
 
 import {combineReducers} from 'redux';
 
-import {AttachCommentToIssueModalForPostIdData, ConfigurationData, ConnectedData, CreateIssueModalData, ForgejoUsersData, MentionsData, PrsDetailsData, ShowRhsPluginActionData, SidebarContentData, UserSettingsData, YourReposData, Organization, RepositoriesByOrg} from '../types/forgejo_types';
+import {AttachCommentToIssueModalForPostIdData, ConfigurationData, ConnectedData, CreateIssueModalData, ForgejoUsersData, MentionsData, PrsDetailsData, ShowRhsPluginActionData, SidebarContentData, UserSettingsData, YourReposData, Organization} from '../types/forgejo_types';
 
 import ActionTypes from '../action_types';
 import Constants from '../constants';
@@ -230,7 +230,7 @@ const yourOrgs = (state: Organization[] = [], action:{type:string, data: Organiz
     }
 };
 
-const yourReposByOrg = (state: RepositoriesByOrg[] = [], action:{type: string, data: RepositoriesByOrg[]}) => {
+const yourReposByOrg = (state: YourReposData = {repos: []}, action:{type: string, data: YourReposData}) => {
     switch (action.type) {
     case ActionTypes.RECEIVED_REPOSITORIES_BY_ORGANIZATION:
         return action.data;
@@ -239,7 +239,19 @@ const yourReposByOrg = (state: RepositoriesByOrg[] = [], action:{type: string, d
     }
 };
 
+function pendingSubmissions(state: string[] = [], action: {type: string, key: string}) {
+    switch (action.type) {
+    case ActionTypes.START_SUBMISSION:
+        return [...state, action.key];
+    case ActionTypes.END_SUBMISSION:
+        return state.filter((key) => key !== action.key);
+    default:
+        return state;
+    }
+}
+
 export default combineReducers({
+    pendingSubmissions,
     yourOrgs,
     yourReposByOrg,
     connected,

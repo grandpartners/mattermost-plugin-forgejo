@@ -1,35 +1,26 @@
-In order to get your environment set up to run [Playwright](https://playwright.dev) tests, you can run `./setup-environment`, or run equivalent commands for your current setup.
+# Forgejo Playwright tests
 
-What this script does:
+Run these tests against a disposable Mattermost 12.2.0 instance. The suite clears the Forgejo plugin KV store, uploads and enables the test archive, changes plugin configuration and removes bot messages. Never point it at production.
 
-- Navigate to the folder above `mattermost-plugin-github`
-- Clone `mattermost-server` (if it is already cloned there, please have a clean git index to avoid issues with conflicts)
-- `cd mattermost-server`
-- Install webapp dependencies - `cd webapp && npm i`
-- Install Playwright test dependencies - `cd ../e2e-tests/playwright && npm i`
-- Install Playwright - `npx install playwright`
-- Install GitHub plugin e2e dependencies - `cd ../../../mattermost-plugin-github/e2e/playwright && npm i`
-- Build and deploy plugin with e2e support - `make deploy-e2e`
+The tests use the published Mattermost Playwright library and the checked-in npm lock file. They run a local OAuth server with Forgejo API fixtures for command tests. No personal token or sibling Mattermost checkout is required.
 
------
+Use Node from `.nvmrc` and Go from `go.mod`. Start Mattermost with plugin uploads enabled and a system administrator. The database must be `mattermost_test` on local PostgreSQL port 5432 with the test credentials in `support/kv.ts`. Set `PW_ADMIN_USERNAME`, `PW_ADMIN_PASSWORD` and `PW_ADMIN_EMAIL` if the admin differs from the workflow defaults.
 
-Then to run the tests:
+From the plugin root, set the test URL to an address reachable by both the browser and Mattermost. For a local native Mattermost server, run the following commands.
 
-Start Mattermost server:
-- `cd <path>/mattermost-server/server`
-- `make test-data`
-- `make run-server`
+```sh
+export MM_SERVICESETTINGS_SITEURL=http://localhost:8065
+export PW_BASE_URL="$MM_SERVICESETTINGS_SITEURL"
+export PLUGIN_E2E_MOCK_OAUTH_SERVER_URL=http://localhost:8080
+E2E_TESTING=true make dist
+cd e2e/playwright
+./setup-environment
+npm run tsc
+npm run lint
+npm run test-ci
+npm run show-report
+```
 
-Run test:
-- Create a personal access token from GitHub
-- Set `PLUGIN_E2E_MOCK_OAUTH_TOKEN` environment variable to access token
-- `cd <path>/mattermost-plugin-github/e2e/playwright`
-- `npm test`
+The test archive contains a test OAuth endpoint. Build production separately with `PLUGIN_E2E_MOCK_OAUTH_SERVER_URL` and `E2E_TESTING` unset. Keep a copy of any production archive outside `dist/` before running the suite.
 
-To see the test report:
-- `cd <path>/mattermost-plugin-github/e2e/playwright`
-- `npm run show-report`
-- Navigate to http://localhost:9323
-
-To see test screenshots:
-- `cd <path>/mattermost-plugin-github/e2e/playwright/screenshots`
+The [locked issue contract check](../../docs/mattermost-12.2/server-follow-ups.md) requires an installed production plugin connected to a real Forgejo server. Run it separately from the command tests.

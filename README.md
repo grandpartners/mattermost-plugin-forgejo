@@ -5,13 +5,40 @@
 [![Release](https://img.shields.io/github/v/release/mattermost/mattermost-plugin-github)](https://github.com/mattermost/mattermost-plugin-github/releases/latest)
 [![HW](https://img.shields.io/github/issues/mattermost/mattermost-plugin-github/Up%20For%20Grabs?color=dark%20green&label=Help%20Wanted)](https://github.com/mattermost/mattermost-plugin-github/issues?q=is%3Aissue+is%3Aopen+sort%3Aupdated-desc+label%3A%22Up+For+Grabs%22+label%3A%22Help+Wanted%22)
 
-A Forgejo plugin for Mattermost.
+This plugin requires **Mattermost Server 12.2.0 or later**. The webapp uses the React 19, React DOM, JSX runtimes, React Redux, Redux and React Bootstrap exports supplied by Mattermost.
+
+## Upgrading and rolling back
+
+Keep the previous installation archive before updating. In **System Console → Plugin Management**, upload the new `forgejo-<version>.tar.gz` over the installed plugin and enable it. The plugin ID remains `forgejo`. No data migration or OAuth reconfiguration is required. To roll back, upload and enable the saved archive using the same procedure. Rolling back also restores the earlier React compatibility bug.
 
 See the [Mattermost Product Documentation](https://docs.mattermost.com/integrate/github-interoperability.html) for details on installing, configuring, enabling, and using this Mattermost integration.
 
 ## Development
 
 This plugin contains both a server and web app portion. Read our documentation about the [Developer Workflow](https://developers.mattermost.com/integrate/plugins/developer-workflow/) and [Developer Setup](https://developers.mattermost.com/integrate/plugins/developer-setup/) for more information about developing and extending plugins.
+
+### Building and testing the webapp
+
+Use Node.js **24.22.3 LTS** from `.nvmrc` with its bundled npm, Go 1.24.6 or newer, and Make. From the repository root, run the following commands. `make apply` generates the manifest modules used by the webapp and server.
+
+```sh
+nvm install
+nvm use
+make apply
+cd webapp
+npm ci
+npm run lint
+npm run check-types
+npm run test-ci
+npm run debug
+npm run build
+cd ..
+make dist
+```
+
+Both Webpack modes write `webapp/dist/main.js`. Use `MM_DEBUG=1 make dist` to package a development build with inline source maps. `make dist` produces the production archive in `dist/forgejo-<version>.tar.gz`. Move any archive you want to keep out of `dist/` before rebuilding.
+
+Jest renders the forms with React Testing Library and the Mattermost fork of React Bootstrap pinned to the host revision. The fork's repository-only `patch-package` install step is excluded by its exact source URL in `allowScripts`. The plugin bundle uses the host's React Bootstrap. The published Mattermost client, types and Redux packages are pinned together at 11.9.0. See the [Mattermost 12.2.0 verification report](docs/mattermost-12.2/README.md) for runtime checks and screenshots.
 
 ### Releasing new versions
 

@@ -1,7 +1,7 @@
 // Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
 // See LICENSE.txt for license information.
 
-import {ChannelsPost} from '@e2e-support/ui/components';
+import {ChannelsPost} from '@mattermost/playwright-lib';
 
 // TODO: migrate this helpers to webapp's ChannelsPost after monorepo migration
 export const getBotTagFromPost = (post: ChannelsPost) => {

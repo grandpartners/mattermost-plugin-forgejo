@@ -12,11 +12,10 @@ import {getReposByOrg, getOrgs} from '../../actions';
 
 import ForgejoRepoSelector from './forgejo_repo_selector.jsx';
 
-function mapStateToProps(state) {
+function mapStateToProps(state, ownProps) {
     return {
         yourOrgs: state[`plugins-${manifest.id}`].yourOrgs,
-        yourReposByOrg: state[`plugins-${manifest.id}`].yourReposByOrg,
-        currentChannelId: getCurrentChannelId(state),
+        channelId: ownProps.channelId || getCurrentChannelId(state),
     };
 }
 

@@ -8,7 +8,7 @@
             "plugins": ["import"],
             "parser": "@typescript-eslint/parser",
             "rules": {
-                "import/no-unresolved": "off",
+                "header/header": [2, "line", " Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.\n See LICENSE.txt for license information.", 2],
                 "max-nested-callbacks": "off",
                 "no-shadow": "off",
                 "@typescript-eslint/no-shadow": "error"

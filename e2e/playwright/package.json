@@ -1,16 +1,20 @@
 {
   "name": "plugin-e2e-tests",
   "scripts": {
-    "test": "PW_SLOMO=200 npm run test --prefix ../../../mattermost-server/e2e-tests/playwright -- --project=chrome --config='../../../mattermost-plugin-github/e2e/playwright/playwright.config.ts'",
+    "test": "playwright test --project=chrome",
     "test-ci": "PW_HEADLESS=true npm test",
-    "test-slomo": "npm run test-slomo --prefix ../../../mattermost-server/e2e-tests/playwright -- --project=chrome --config='../../../mattermost-plugin-github/e2e/playwright/playwright.config.ts",
+    "test-slomo": "PW_SLOWMO=1000 npm test",
     "debug": "npm test -- --debug",
-    "show-report": "npm run show-report --prefix ../../../mattermost-server/e2e-tests/playwright",
+    "show-report": "playwright show-report",
     "lint": "eslint --ignore-pattern node_modules --ignore-pattern dist --ext .js  --ext ts . --quiet --cache",
     "lint:fix": "eslint --ignore-pattern node_modules --ignore-pattern dist --ext .js  --ext ts . --quiet --cache --fix",
     "tsc": "tsc"
   },
   "devDependencies": {
+    "@mattermost/client": "11.3.0",
+    "@mattermost/playwright-lib": "11.4.0",
+    "@mattermost/types": "11.3.0",
+    "@playwright/test": "1.56.1",
     "@types/express": "^4.17.17",
     "@types/pg": "^8.6.6",
     "@typescript-eslint/eslint-plugin": "~5.59.0",
@@ -18,10 +22,12 @@
     "cross-env": "7.0.3",
     "dotenv": "^16.0.3",
     "eslint": "7.9.0",
+    "eslint-import-resolver-typescript": "3.6.1",
+    "eslint-plugin-header": "3.1.1",
     "eslint-plugin-import": "2.22.0",
     "eslint-plugin-react": "~7.32.2",
     "eslint-plugin-react-hooks": "~4.6.0",
-    "typescript": "^4.9.5"
+    "typescript": "5.6.3"
   },
   "dependencies": {
     "express": "^4.21.2",

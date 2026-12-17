@@ -13,41 +13,50 @@ import {getLabelFontColor, hexToRGB} from '../../utils/styles';
 
 const maxTicketDescriptionLength = 160;
 
-export const LinkTooltip = ({href, connected, show, theme}) => {
+function MarkdownLink({href, title, children}) {
+    return (
+        <a
+            href={href}
+            title={title}
+            target='_blank'
+            rel='noopener noreferrer'
+        >
+            {children}
+        </a>
+    );
+}
+
+MarkdownLink.propTypes = {
+    href: PropTypes.string,
+    title: PropTypes.string,
+    children: PropTypes.node,
+};
+
+export const LinkTooltip = ({href, connected, show, theme, baseURL}) => {
     const [data, setData] = useState(null);
+    const server = (baseURL || 'https://code.syn.st').replace(/\/$/, '');
     useEffect(() => {
-        const initData = async () => {
-            if (href.includes('code.syn.st/')) {
-                const [owner, repo, type, number] = href.split('code.syn.st/')[1].split('/');
-                if (!owner | !repo | !type | !number) {
-                    return;
+        let active = true;
+        setData(null);
+        const match = href.startsWith(server + '/') && href.slice(server.length + 1).match(/^([\w.-]+)\/([\w.-]+)\/(issues|pulls?)\/(\d+)(?:[/?#]|$)/);
+        if (connected && show && match) {
+            const [, owner, repo, kind, number] = match;
+            const type = kind === 'issues' ? 'issues' : 'pull';
+            const request = type === 'issues' ? Client.getIssue(owner, repo, number) : Client.getPullRequest(owner, repo, number);
+            request.then((result) => {
+                if (active) {
+                    setData(result && !result.status_code ? {...result, server, href, repo, type} : null);
                 }
-
-                let res;
-                switch (type) {
-                case 'issues':
-                    res = await Client.getIssue(owner, repo, number);
-                    break;
-                case 'pull':
-                    res = await Client.getPullRequest(owner, repo, number);
-                    break;
+            }, () => {
+                if (active) {
+                    setData(null);
                 }
-                if (res) {
-                    res.owner = owner;
-                    res.repo = repo;
-                    res.type = type;
-                }
-                setData(res);
-            }
-        };
-
-        // show is not provided for Mattermost Server < 5.28
-        if (!connected || data || ((typeof (show) !== 'undefined' || show != null) && !show)) {
-            return;
+            });
         }
-
-        initData();
-    }, [connected, data, href, show]);
+        return () => {
+            active = false;
+        };
+    }, [connected, show, href, server]);
 
     const getIconElement = () => {
         const iconProps = {
@@ -89,7 +98,7 @@ export const LinkTooltip = ({href, connected, show, theme}) => {
         );
     };
 
-    if (data) {
+    if (connected && show && data?.server === server && data.href === href) {
         let date = new Date(data.created_at);
         date = date.toDateString();
 
@@ -135,7 +144,7 @@ export const LinkTooltip = ({href, connected, show, theme}) => {
                                 <p className='opened-by'>
                                     {'Opened by '}
                                     <a
-                                        href={`https://code.syn.st/${data.user.login}`}
+                                        href={`${server}/${data.user.login}`}
                                         target='_blank'
                                         rel='noopener noreferrer'
                                     >
@@ -144,7 +153,11 @@ export const LinkTooltip = ({href, connected, show, theme}) => {
                                 </p>
                             )}
                             <div className='markdown-text mt-1 mb-1'>
-                                <ReactMarkdown linkTarget='_blank'>{description}</ReactMarkdown>
+                                <ReactMarkdown
+                                    components={{a: MarkdownLink}}
+                                >
+                                    {description}
+                                </ReactMarkdown>
                             </div>
 
                             {/* base <- head */}
@@ -191,6 +204,7 @@ export const LinkTooltip = ({href, connected, show, theme}) => {
 LinkTooltip.propTypes = {
     href: PropTypes.string.isRequired,
     connected: PropTypes.bool.isRequired,
+    baseURL: PropTypes.string,
     theme: PropTypes.object.isRequired,
     show: PropTypes.bool,
 };
