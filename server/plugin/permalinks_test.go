@@ -21,6 +21,7 @@ import (
 
 func TestGetReplacements(t *testing.T) {
 	p := NewPlugin()
+	p.updatePermalinkRegex(GithubBaseURL)
 
 	tcs := []struct {
 		name            string
@@ -104,7 +105,7 @@ func TestGetReplacements(t *testing.T) {
 						repo:   "mattermost-server",
 					},
 				}, {
-					index: 142,
+					index: 143,
 					word:  "https://forgejo.com/mattermost/mattermost-server/blob/cbb25838a61872b624ac512556d7bc932486a64c/app/authentication.go#L15-L22",
 					permalinkInfo: struct {
 						haswww string
@@ -134,7 +135,7 @@ func TestGetReplacements(t *testing.T) {
 			numReplacements: 1,
 			replacements: []replacement{
 				{
-					index: 168,
+					index: 169,
 					word:  "https://forgejo.com/mattermost/mattermost-server/blob/cbb25838a61872b624ac512556d7bc932486a64c/app/authentication.go#L15-L22",
 					permalinkInfo: struct {
 						haswww string
@@ -207,7 +208,7 @@ func TestGetReplacements(t *testing.T) {
 						repo:   "go",
 					},
 				}, {
-					index: 126,
+					index: 127,
 					word:  "https://forgejo.com/mattermost/mattermost-server/blob/cbb25838a61872b624ac512556d7bc932486a64c/app/authentication.go#L15-L22",
 					permalinkInfo: struct {
 						haswww string

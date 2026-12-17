@@ -18,7 +18,7 @@ var repo = github.Repository{
 	HTMLURL:         sToP("https://forgejo.com/mattermost/mattermost-plugin-github"),
 }
 
-var pushEventRepository = github.PushEventRepository{
+var pushEventRepository = FRepository{
 	FullName: sToP("mattermost-plugin-github"),
 	HTMLURL:  sToP("https://forgejo.com/mattermost/mattermost-plugin-github"),
 }
@@ -619,22 +619,24 @@ func TestIssueLabelledTemplate(t *testing.T) {
 }
 
 func TestPushedCommitsTemplate(t *testing.T) {
+	sender := &FUser{Login: user.Login, HTMLURL: user.HTMLURL}
+
 	t.Run("single commit", func(t *testing.T) {
 		expected := `
 [panda](https://forgejo.com/panda) pushed [1 new commit](https://forgejo.com/mattermost/mattermost-plugin-github/compare/master...branch) to [\[mattermost-plugin-github:branch\]](https://forgejo.com/mattermost/mattermost-plugin-github/src/branch/branch):
 [` + "`a10867`" + `](https://forgejo.com/mattermost/mattermost-plugin-github/commit/a10867b14bb761a232cd80139fbd4c0d33264240) Leverage git-get-head - panda
 `
 
-		actual, err := renderTemplate("pushedCommits", &github.PushEvent{
+		actual, err := renderTemplate("pushedCommits", &FPushEvent{
 			Repo:   &pushEventRepository,
-			Sender: &user,
+			Sender: sender,
 			Forced: bToP(false),
-			Commits: []*github.HeadCommit{
+			Commits: []*FHeadCommit{
 				{
 					ID:      sToP("a10867b14bb761a232cd80139fbd4c0d33264240"),
 					URL:     sToP("https://forgejo.com/mattermost/mattermost-plugin-github/commit/a10867b14bb761a232cd80139fbd4c0d33264240"),
 					Message: sToP("Leverage git-get-head"),
-					Committer: &github.CommitAuthor{
+					Committer: &FCommitAuthor{
 						Name: sToP("panda"),
 					},
 				},
@@ -652,16 +654,16 @@ func TestPushedCommitsTemplate(t *testing.T) {
 [` + "`a10867`" + `](https://forgejo.com/mattermost/mattermost-plugin-github/commit/a10867b14bb761a232cd80139fbd4c0d33264240) Leverage git-get-head - panda
 `
 
-		actual, err := renderTemplate("pushedCommits", &github.PushEvent{
+		actual, err := renderTemplate("pushedCommits", &FPushEvent{
 			Repo:   &pushEventRepository,
-			Sender: &user,
+			Sender: sender,
 			Forced: bToP(true),
-			Commits: []*github.HeadCommit{
+			Commits: []*FHeadCommit{
 				{
 					ID:      sToP("a10867b14bb761a232cd80139fbd4c0d33264240"),
 					URL:     sToP("https://forgejo.com/mattermost/mattermost-plugin-github/commit/a10867b14bb761a232cd80139fbd4c0d33264240"),
 					Message: sToP("Leverage git-get-head"),
-					Committer: &github.CommitAuthor{
+					Committer: &FCommitAuthor{
 						Name: sToP("panda"),
 					},
 				},
@@ -680,16 +682,16 @@ func TestPushedCommitsTemplate(t *testing.T) {
 [` + "`a20867`" + `](https://forgejo.com/mattermost/mattermost-plugin-github/commit/a20867b14bb761a232cd80139fbd4c0d33264240) Merge master - panda
 `
 
-		actual, err := renderTemplate("pushedCommits", &github.PushEvent{
+		actual, err := renderTemplate("pushedCommits", &FPushEvent{
 			Repo:   &pushEventRepository,
-			Sender: &user,
+			Sender: sender,
 			Forced: bToP(false),
-			Commits: []*github.HeadCommit{
+			Commits: []*FHeadCommit{
 				{
 					ID:      sToP("a10867b14bb761a232cd80139fbd4c0d33264240"),
 					URL:     sToP("https://forgejo.com/mattermost/mattermost-plugin-github/commit/a10867b14bb761a232cd80139fbd4c0d33264240"),
 					Message: sToP("Leverage git-get-head"),
-					Committer: &github.CommitAuthor{
+					Committer: &FCommitAuthor{
 						Name: sToP("panda"),
 					},
 				},
@@ -697,7 +699,7 @@ func TestPushedCommitsTemplate(t *testing.T) {
 					ID:      sToP("a20867b14bb761a232cd80139fbd4c0d33264240"),
 					URL:     sToP("https://forgejo.com/mattermost/mattermost-plugin-github/commit/a20867b14bb761a232cd80139fbd4c0d33264240"),
 					Message: sToP("Merge master"),
-					Committer: &github.CommitAuthor{
+					Committer: &FCommitAuthor{
 						Name: sToP("panda"),
 					},
 				},
@@ -717,16 +719,16 @@ func TestPushedCommitsTemplate(t *testing.T) {
 [` + "`a30867`" + `](https://forgejo.com/mattermost/mattermost-plugin-github/commit/a30867b14bb761a232cd80139fbd4c0d33264240) Fix build - panda
 `
 
-		actual, err := renderTemplate("pushedCommits", &github.PushEvent{
+		actual, err := renderTemplate("pushedCommits", &FPushEvent{
 			Repo:   &pushEventRepository,
-			Sender: &user,
+			Sender: sender,
 			Forced: bToP(false),
-			Commits: []*github.HeadCommit{
+			Commits: []*FHeadCommit{
 				{
 					ID:      sToP("a10867b14bb761a232cd80139fbd4c0d33264240"),
 					URL:     sToP("https://forgejo.com/mattermost/mattermost-plugin-github/commit/a10867b14bb761a232cd80139fbd4c0d33264240"),
 					Message: sToP("Leverage git-get-head"),
-					Committer: &github.CommitAuthor{
+					Committer: &FCommitAuthor{
 						Name: sToP("panda"),
 					},
 				},
@@ -734,7 +736,7 @@ func TestPushedCommitsTemplate(t *testing.T) {
 					ID:      sToP("a20867b14bb761a232cd80139fbd4c0d33264240"),
 					URL:     sToP("https://forgejo.com/mattermost/mattermost-plugin-github/commit/a20867b14bb761a232cd80139fbd4c0d33264240"),
 					Message: sToP("Merge master"),
-					Committer: &github.CommitAuthor{
+					Committer: &FCommitAuthor{
 						Name: sToP("panda"),
 					},
 				},
@@ -742,7 +744,7 @@ func TestPushedCommitsTemplate(t *testing.T) {
 					ID:      sToP("a30867b14bb761a232cd80139fbd4c0d33264240"),
 					URL:     sToP("https://forgejo.com/mattermost/mattermost-plugin-github/commit/a30867b14bb761a232cd80139fbd4c0d33264240"),
 					Message: sToP("Fix build"),
-					Committer: &github.CommitAuthor{
+					Committer: &FCommitAuthor{
 						Name: sToP("panda"),
 					},
 				},
@@ -765,19 +767,19 @@ func TestPushedCommitsTemplate(t *testing.T) {
 [` + "`a10867`" + `](https://forgejo.com/mattermost/mattermost-plugin-github/commit/a10867b14bb761a232cd80139fbd4c0d33264240) Leverage git-get-head - lion
 `
 
-		actual, err := renderTemplate("pushedCommits", &github.PushEvent{
+		actual, err := renderTemplate("pushedCommits", &FPushEvent{
 			Repo:   &pushEventRepository,
-			Sender: &user,
+			Sender: sender,
 			Forced: bToP(false),
-			Commits: []*github.HeadCommit{
+			Commits: []*FHeadCommit{
 				{
 					ID:      sToP("a10867b14bb761a232cd80139fbd4c0d33264240"),
 					URL:     sToP("https://forgejo.com/mattermost/mattermost-plugin-github/commit/a10867b14bb761a232cd80139fbd4c0d33264240"),
 					Message: sToP("Leverage git-get-head"),
-					Committer: &github.CommitAuthor{
+					Committer: &FCommitAuthor{
 						Name: sToP("panda"),
 					},
-					Author: &github.CommitAuthor{
+					Author: &FCommitAuthor{
 						Name: sToP("lion"),
 					},
 				},
@@ -866,7 +868,7 @@ git-get-head sounds like a great feature we should support
 			Issue:  &issue,
 			Sender: &user,
 			Comment: &github.IssueComment{
-				Body: sToP("git-get-head sounds like a great feature we should support\n\nOn January 1, 2020, panda wrote ... notifications@code.syn.st"),
+				Body: sToP("git-get-head sounds like a great feature we should support\n\nOn January 1, 2020, panda wrote ... system@code.syn.st"),
 			},
 		})
 		require.NoError(t, err)
@@ -906,7 +908,7 @@ git-get-head sounds like a great feature we should support
 			Issue:  &issue,
 			Sender: &user,
 			Comment: &github.IssueComment{
-				Body: sToP("git-get-head sounds like a great feature we should support\n" + gitHubMentions + "\n\nOn January 1, 2020, panda wrote ... notifications@code.syn.st"),
+				Body: sToP("git-get-head sounds like a great feature we should support\n" + gitHubMentions + "\n\nOn January 1, 2020, panda wrote ... system@code.syn.st"),
 			},
 		})
 		require.NoError(t, err)
@@ -1070,7 +1072,7 @@ func TestCommentMentionNotificationTemplate(t *testing.T) {
 			Sender: &user,
 			Comment: &github.IssueComment{
 				HTMLURL: sToP("https://forgejo.com/mattermost/mattermost-plugin-github/issues/1/comment/3"),
-				Body:    sToP("@cpanato, anytime?\n\nOn January 1, 2020, panda wrote ... notifications@code.syn.st"),
+				Body:    sToP("@cpanato, anytime?\n\nOn January 1, 2020, panda wrote ... system@code.syn.st"),
 			},
 		})
 		require.NoError(t, err)
@@ -1110,7 +1112,7 @@ func TestCommentMentionNotificationTemplate(t *testing.T) {
 			Sender: &user,
 			Comment: &github.IssueComment{
 				HTMLURL: sToP("https://forgejo.com/mattermost/mattermost-plugin-github/issues/1/comment/3"),
-				Body:    sToP("@cpanato, anytime?\n" + gitHubMentions + "\n\nOn January 1, 2020, panda wrote ... notifications@code.syn.st"),
+				Body:    sToP("@cpanato, anytime?\n" + gitHubMentions + "\n\nOn January 1, 2020, panda wrote ... system@code.syn.st"),
 			},
 		})
 		require.NoError(t, err)
@@ -1310,7 +1312,7 @@ func TestIssueNotification(t *testing.T) {
 func TestPullRequestReviewNotification(t *testing.T) {
 	t.Run("approved", func(t *testing.T) {
 		expected := `
-[panda](https://forgejo.com/panda) approved your pull request [mattermost-plugin-github#42](https://forgejo.com/mattermost/mattermost-plugin-github/pull/42#issuecomment-123456) - Leverage git-get-head
+[panda](https://forgejo.com/panda) approved your pull request [mattermost-plugin-github#42](https://forgejo.com/mattermost/mattermost-plugin-github/pull/42) - Leverage git-get-head
 >Excited to see git-get-head land!
 `
 
@@ -1330,7 +1332,7 @@ func TestPullRequestReviewNotification(t *testing.T) {
 
 	t.Run("changes_requested", func(t *testing.T) {
 		expected := `
-[panda](https://forgejo.com/panda) requested changes on your pull request [mattermost-plugin-github#42](https://forgejo.com/mattermost/mattermost-plugin-github/pull/42#issuecomment-123456) - Leverage git-get-head
+[panda](https://forgejo.com/panda) requested changes on your pull request [mattermost-plugin-github#42](https://forgejo.com/mattermost/mattermost-plugin-github/pull/42) - Leverage git-get-head
 >Excited to see git-get-head land!
 `
 
@@ -1350,7 +1352,7 @@ func TestPullRequestReviewNotification(t *testing.T) {
 
 	t.Run("commented", func(t *testing.T) {
 		expected := `
-[panda](https://forgejo.com/panda) commented on your pull request [mattermost-plugin-github#42](https://forgejo.com/mattermost/mattermost-plugin-github/pull/42#issuecomment-123456) - Leverage git-get-head
+[panda](https://forgejo.com/panda) commented on your pull request [mattermost-plugin-github#42](https://forgejo.com/mattermost/mattermost-plugin-github/pull/42) - Leverage git-get-head
 >Excited to see git-get-head land!
 `
 
@@ -1369,7 +1371,7 @@ func TestPullRequestReviewNotification(t *testing.T) {
 	})
 	t.Run("approved with mentions", withGitHubUserNameMapping(func(t *testing.T) {
 		expected := `
-@pandabot approved your pull request [mattermost-plugin-github#42](https://forgejo.com/mattermost/mattermost-plugin-github/pull/42#issuecomment-123456) - Leverage git-get-head
+@pandabot approved your pull request [mattermost-plugin-github#42](https://forgejo.com/mattermost/mattermost-plugin-github/pull/42) - Leverage git-get-head
 >Excited to see git-get-head land!
 >` + usernameMentions + `
 `
@@ -1389,7 +1391,7 @@ func TestPullRequestReviewNotification(t *testing.T) {
 	}))
 	t.Run("review with no body", withGitHubUserNameMapping(func(t *testing.T) {
 		expected := `
-@pandabot approved your pull request [mattermost-plugin-github#42](https://forgejo.com/mattermost/mattermost-plugin-github/pull/42#issuecomment-123456) - Leverage git-get-head
+@pandabot approved your pull request [mattermost-plugin-github#42](https://forgejo.com/mattermost/mattermost-plugin-github/pull/42) - Leverage git-get-head
 `
 
 		actual, err := renderTemplate("pullRequestReviewNotification", &github.PullRequestReviewEvent{
@@ -1442,7 +1444,7 @@ func TestReleaseNotification(t *testing.T) {
 	})
 }
 
-func TestGitHubUsernameRegex(t *testing.T) {
+func TestForgejoUsernameRegex(t *testing.T) {
 	stringAndMatchMap := map[string]string{
 		// Contain valid usernames
 		"@u":          "@u",
@@ -1471,12 +1473,14 @@ func TestGitHubUsernameRegex(t *testing.T) {
 		"_@username",
 	}
 
-	for string, match := range stringAndMatchMap {
-		require.Equal(t, match, gitHubUsernameRegex.FindStringSubmatch(string)[2])
+	for input, want := range stringAndMatchMap {
+		groups := forgejoUsernameRegex.FindStringSubmatch(input)
+		require.GreaterOrEqual(t, len(groups), 3, "expected a username in %q", input)
+		require.Equal(t, want, groups[2], "input %q", input)
 	}
 
-	for _, string := range invalidUsernames {
-		require.False(t, gitHubUsernameRegex.MatchString(string))
+	for _, input := range invalidUsernames {
+		require.False(t, forgejoUsernameRegex.MatchString(input), "input %q", input)
 	}
 }
 

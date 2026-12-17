@@ -1142,7 +1142,7 @@ func TestCreatePost(t *testing.T) {
 func TestHandleUnsubscribe(t *testing.T) {
 	mockKVStore, mockAPI, _, _, _ := GetTestSetup(t)
 	p := getPluginTest(mockAPI, mockKVStore)
-	p.setConfiguration(&Configuration{})
+	p.setConfiguration(&Configuration{BaseURL: "https://forgejo.com"})
 	post := &model.Post{
 		ChannelId: MockChannelID,
 		UserId:    MockBotID,
@@ -1226,12 +1226,12 @@ func TestHandleUnsubscribe(t *testing.T) {
 				}).Times(1)
 				mockAPI.On("GetUser", MockUserID).Return(&model.User{Username: MockUsername}, nil).Times(1)
 				mockAPI.On("CreatePost", mock.Anything).Return(nil, &model.AppError{Message: "error creating post"}).Times(1)
-				post.Message = "@mockUsername unsubscribed this channel from [owner](https://code.syn.st/owner)"
+				post.Message = "@mockUsername unsubscribed this channel from [owner](https://forgejo.com/owner)"
 				mockAPI.On("LogWarn", "Error while creating post", "post", post, "error", "error creating post").Times(1)
 				mockKVStore.EXPECT().SetAtomicWithRetries(SubscriptionsKey, gomock.Any()).Return(nil).Times(1)
 			},
 			assertions: func(result string) {
-				assert.Equal(t, "@mockUsername unsubscribed this channel from [owner](https://code.syn.st/owner) error creating the public post: error creating post", result)
+				assert.Equal(t, "@mockUsername unsubscribed this channel from [owner](https://forgejo.com/owner) error creating the public post: error creating post", result)
 			},
 		},
 		{
@@ -1252,7 +1252,7 @@ func TestHandleUnsubscribe(t *testing.T) {
 			},
 		},
 		{
-			name:       "Error creating post of unsubscribe with no repo",
+			name:       "Error creating post of unsubscribe with repo",
 			parameters: []string{"owner/repo"},
 			setup: func() {
 				mockKVStore.EXPECT().Get(SubscriptionsKey, gomock.Any()).DoAndReturn(func(key string, value **Subscriptions) error {
@@ -1470,7 +1470,7 @@ func TestHandleSettings(t *testing.T) {
 			},
 			setup: func() {
 				mockKvStore.EXPECT().Set(userInfo.UserID+forgejoTokenKey, gomock.Any()).Return(false, errors.New("error storing user info")).Times(1)
-				mockAPI.On("LogWarn", "Failed to store github user info", "error", "error occurred while trying to store user info into KV store: error storing user info").Times(1)
+				mockAPI.On("LogWarn", "Failed to store forgejo user info", "error", "error occurred while trying to store user info into KV store: error storing user info").Times(1)
 			},
 			assertions: func(result string) {
 				assert.Equal(t, result, "Failed to store settings")
