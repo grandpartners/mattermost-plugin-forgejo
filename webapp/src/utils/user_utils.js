@@ -22,7 +22,8 @@ export function displayUsernameForUser(user, config) {
 export function getErrorMessage(str) {
     try {
         const parsed = JSON.parse(str);
-        return parsed.message;
+        const message = typeof parsed === 'string' ? parsed : parsed?.message;
+        return typeof message === 'string' ? message : '';
     } catch (e) {
         return str;
     }

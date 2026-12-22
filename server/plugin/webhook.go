@@ -263,18 +263,18 @@ func convertForgejoPullRequest(pr *FPullRequest) *github.PullRequest {
 	}
 
 	return &github.PullRequest{
-		ID:                id,
-		Number:            &number,
-		Draft:             &draft,
-		Merged:            &merged,
-		Title:             &title,
-		HTMLURL:           &htmlURL,
-		Body:              &body,
-		User:              convertForgejoUser(pr.User),
-		Assignee:          convertForgejoUser(pr.Assignee),
-		Assignees:         convertForgejoUsers(pr.Assignees),
+		ID:                 id,
+		Number:             &number,
+		Draft:              &draft,
+		Merged:             &merged,
+		Title:              &title,
+		HTMLURL:            &htmlURL,
+		Body:               &body,
+		User:               convertForgejoUser(pr.User),
+		Assignee:           convertForgejoUser(pr.Assignee),
+		Assignees:          convertForgejoUsers(pr.Assignees),
 		RequestedReviewers: convertForgejoUsers(pr.RequestedReviewers),
-		Labels:            convertForgejoLabels(pr.Labels),
+		Labels:             convertForgejoLabels(pr.Labels),
 	}
 }
 
@@ -310,13 +310,13 @@ func convertIssue(issue *FIssue) *github.Issue {
 	}
 
 	return &github.Issue{
-		Number:     &number,
-		Title:      &title,
-		HTMLURL:    &htmlURL,
-		Body:       issue.Body,
-		User:       convertForgejoUser(issue.User),
-		Assignees:  convertForgejoUsers(issue.Assignees),
-		Labels:     convertForgejoLabels(issue.Labels),
+		Number:    &number,
+		Title:     &title,
+		HTMLURL:   &htmlURL,
+		Body:      issue.Body,
+		User:      convertForgejoUser(issue.User),
+		Assignees: convertForgejoUsers(issue.Assignees),
+		Labels:    convertForgejoLabels(issue.Labels),
 	}
 }
 
@@ -389,10 +389,10 @@ func convertPullRequestEvent(event *FPullRequestEvent) *github.PullRequestEvent 
 	}
 
 	return &github.PullRequestEvent{
-		Action:           &action,
-		PullRequest:      convertForgejoPullRequest(event.PullRequest),
-		Repo:             convertForgejoRepo(event.Repo),
-		Sender:           convertForgejoUser(event.Sender),
+		Action:            &action,
+		PullRequest:       convertForgejoPullRequest(event.PullRequest),
+		Repo:              convertForgejoRepo(event.Repo),
+		Sender:            convertForgejoUser(event.Sender),
 		RequestedReviewer: convertForgejoUser(event.RequestedReviewer),
 	}
 }
@@ -438,11 +438,11 @@ func convertPullRequestReviewEvent(event *FPullRequestReviewEvent) *github.PullR
 	}
 
 	return &github.PullRequestReviewEvent{
-		Action:       &action,
-		Repo:         convertForgejoRepo(event.Repo),
-		Sender:       convertForgejoUser(event.Sender),
-		PullRequest:  convertForgejoPullRequest(event.PullRequest),
-		Review:       convertPullRequestReview(event.Review),
+		Action:      &action,
+		Repo:        convertForgejoRepo(event.Repo),
+		Sender:      convertForgejoUser(event.Sender),
+		PullRequest: convertForgejoPullRequest(event.PullRequest),
+		Review:      convertPullRequestReview(event.Review),
 	}
 }
 
@@ -838,12 +838,12 @@ func (p *Plugin) postPullRequestEvent(event *FPullRequestEvent) {
 			}
 		}
 
-	senderLogin := ""
-	if event.GetSender() != nil {
-		senderLogin = event.GetSender().GetLogin()
-	}
+		senderLogin := ""
+		if event.GetSender() != nil {
+			senderLogin = event.GetSender().GetLogin()
+		}
 
-	if p.excludeConfigOrgMember(senderLogin, sub) {
+		if p.excludeConfigOrgMember(senderLogin, sub) {
 			continue
 		}
 
@@ -1841,8 +1841,8 @@ func (p *Plugin) postWorkflowJobEvent(event *github.WorkflowJobEvent) {
 		return
 	}
 
-		repo := event.GetRepo()
-		subs := p.GetSubscribedChannelsForRepository(repo.GetFullName(), repo.GetPrivate())
+	repo := event.GetRepo()
+	subs := p.GetSubscribedChannelsForRepository(repo.GetFullName(), repo.GetPrivate())
 
 	if len(subs) == 0 {
 		return
@@ -1885,8 +1885,8 @@ func (p *Plugin) postReleaseEvent(event *github.ReleaseEvent) {
 		return
 	}
 
-		repo := event.GetRepo()
-		subs := p.GetSubscribedChannelsForRepository(repo.GetFullName(), repo.GetPrivate())
+	repo := event.GetRepo()
+	subs := p.GetSubscribedChannelsForRepository(repo.GetFullName(), repo.GetPrivate())
 
 	if len(subs) == 0 {
 		return

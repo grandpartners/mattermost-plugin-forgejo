@@ -5,18 +5,19 @@ import {connect} from 'react-redux';
 import {bindActionCreators} from 'redux';
 import {getPost} from 'mattermost-redux/selectors/entities/posts';
 
-import manifest from '@/manifest';
+import {commentSubmissionKey, getPluginState} from '@/selectors';
 import {closeAttachCommentToIssueModal, attachCommentToIssue} from '@/actions';
 
 import AttachCommentToIssue from './attach_comment_to_issue';
 
 const mapStateToProps = (state) => {
-    const {id: pluginId} = manifest;
-    const postId = state[`plugins-${pluginId}`].attachCommentToIssueModalForPostId;
+    const plugin = getPluginState(state);
+    const postId = plugin.attachCommentToIssueModalForPostId;
     const post = getPost(state, postId);
 
     return {
-        visible: state[`plugins-${pluginId}`].attachCommentToIssueModalVisible,
+        submitting: plugin.pendingSubmissions.includes(commentSubmissionKey(postId)),
+        visible: plugin.attachCommentToIssueModalVisible,
         post,
     };
 };

@@ -53,7 +53,7 @@ function GithubItems(props: GithubItemsProps) {
             userName = item.owner.login;
         }
 
-        let number: JSX.Element | null = null;
+        let number: React.JSX.Element | null = null;
         if (item.number) {
             const iconProps: IconProps = {
                 size: 'small',
@@ -89,7 +89,7 @@ function GithubItems(props: GithubItemsProps) {
             titleText = item.subject.title;
         }
 
-        let title: JSX.Element = <>{titleText}</>;
+        let title: React.JSX.Element = <>{titleText}</>;
         if (item.html_url) {
             title = (
                 <a
@@ -115,7 +115,7 @@ function GithubItems(props: GithubItemsProps) {
             }
         }
 
-        let milestone: JSX.Element | null = null;
+        let milestone: React.JSX.Element | null = null;
         if (item.milestone?.title) {
             milestone = (
                 <span
@@ -138,7 +138,7 @@ function GithubItems(props: GithubItemsProps) {
         const reviews = getReviewText(item, style, (item.created_at != null || userName != null || milestone != null));
 
         // Status images pasted directly from GitHub. Change to our own version when styles are decided.
-        let status: JSX.Element | null = null;
+        let status: React.JSX.Element | null = null;
         if (item.status) {
             switch (item.status) {
             case 'success':
@@ -201,7 +201,7 @@ function GithubItems(props: GithubItemsProps) {
             }
         }
 
-        let hasConflict: JSX.Element | null = null;
+        let hasConflict: React.JSX.Element | null = null;
         if (item.mergeable != null && !item.mergeable) {
             const conflictText = 'This pull request has conflicts that must be resolved';
             hasConflict = (
@@ -225,12 +225,12 @@ function GithubItems(props: GithubItemsProps) {
             );
         }
 
-        let labels: JSX.Element[] | null = null;
+        let labels: React.JSX.Element[] | null = null;
         if (item.labels) {
             labels = getGithubLabels(item.labels);
         }
 
-        let pullRequestDetails: JSX.Element | null = null;
+        let pullRequestDetails: React.JSX.Element | null = null;
         if (item.additions || item.deletions) {
             const additions = item?.additions;
             const deletions = item?.deletions;
@@ -396,8 +396,8 @@ function getReviewText(item: GithubItem, style: any, secondLine: boolean) {
         return null;
     }
 
-    let reviews: JSX.Element | null = null;
-    let changes: JSX.Element | null = null;
+    let reviews: React.JSX.Element | null = null;
+    let changes: React.JSX.Element | null = null;
 
     const finishedReviewers: string[] = [];
 

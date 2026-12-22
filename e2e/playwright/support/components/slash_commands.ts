@@ -9,11 +9,11 @@ export default class SlashCommandSuggestions {
     }
 
     getItems() {
-        return this.container.getByRole('button');
+        return this.container.getByRole('option');
     }
 
     getItemNth(n: number) {
-        return this.container.getByRole('button').nth(n);
+        return this.container.getByRole('option').nth(n);
     }
     getItemTitleNth(n: number) {
         return this.getItemNth(n).locator('.slash-command__title');
@@ -24,7 +24,7 @@ export default class SlashCommandSuggestions {
 
     // The text must be exact and complete, otherwise won't match the item
     getItemByText(text: string) {
-        return this.container.getByRole('button', {name: text});
+        return this.container.getByRole('option', {name: text});
     }
 }
 export {SlashCommandSuggestions};

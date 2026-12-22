@@ -106,43 +106,41 @@ export default class ReactSelectSetting extends React.PureComponent {
             );
         }
 
+        const {theme, ...props} = this.props;
+        const selectProps = {
+            ...props,
+            inputId: this.props.name,
+            menuPortalTarget: document.body,
+            menuPlacement: 'auto',
+            menuPosition: 'fixed',
+            onChange: this.handleChange,
+            styles: getStyleForReactSelect(theme),
+        };
         let selectComponent = null;
-        if (this.props.limitOptions && this.props.options.size > MAX_NUM_OPTIONS) {
+        if (this.props.limitOptions && this.props.options.length > MAX_NUM_OPTIONS) {
             // The parent component has let us know that we may have a large number of options, and that
             // the dataset is static. In this case, we use the AsyncSelect component and synchronous func
             // this.filterOptions() to limit the number of options being rendered at a given time.
             selectComponent = (
                 <AsyncSelect
-                    {...this.props}
+                    {...selectProps}
                     loadOptions={this.filterOptions}
                     defaultOptions={true}
-                    menuPortalTarget={document.body}
-                    menuPlacement='auto'
-                    onChange={this.handleChange}
-                    styles={getStyleForReactSelect(this.props.theme)}
                 />
             );
         } else if (this.props.allowUserDefinedValue) {
             selectComponent = (
                 <CreatableSelect
-                    {...this.props}
+                    {...selectProps}
                     noOptionsMessage={() => 'Start typing...'}
                     formatCreateLabel={(value) => `Add "${value}"`}
                     placeholder=''
-                    menuPortalTarget={document.body}
-                    menuPlacement='auto'
-                    onChange={this.handleChange}
-                    styles={getStyleForReactSelect(this.props.theme)}
                 />
             );
         } else {
             selectComponent = (
                 <ReactSelect
-                    {...this.props}
-                    menuPortalTarget={document.body}
-                    menuPlacement='auto'
-                    onChange={this.handleChange}
-                    styles={getStyleForReactSelect(this.props.theme)}
+                    {...selectProps}
                 />
             );
         }

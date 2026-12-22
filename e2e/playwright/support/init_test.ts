@@ -4,24 +4,24 @@
 import path from 'node:path';
 import fs from 'node:fs';
 
-import {test} from '@e2e-support/test_fixture';
+import {test, testConfig} from '@mattermost/playwright-lib';
+import {Client4} from '@mattermost/client';
 import {DeepPartial} from '@mattermost/types/utilities';
 import {AdminConfig} from '@mattermost/types/config';
 
 import {cleanUpBotDMs} from './utils';
 import {clearKVStoreForPlugin} from './kv';
-import {runOAuthServer} from './init_mock_oauth_server';
+import {mockURL, runOAuthServer} from './init_mock_oauth_server';
 import {preferencesForUser} from './user';
 
 const pluginDistPath = path.join(__dirname, '../../../dist');
 const pluginId = 'forgejo';
 
 // # One time tasks
-test.beforeAll(async ({pw}) => {
-    const {adminClient, adminUser} = await pw.getAdminClient();
-    if (adminUser === null) {
-        throw new Error('can not get adminUser');
-    }
+test.beforeAll(async () => {
+    const adminClient = new Client4();
+    adminClient.setUrl(testConfig.baseURL);
+    const adminUser = await adminClient.login(testConfig.adminUsername, testConfig.adminPassword);
 
     // Clear KV store
     await clearKVStoreForPlugin(pluginId);
@@ -37,7 +37,8 @@ test.beforeAll(async ({pw}) => {
     }
 
     const bundlePath = path.join(pluginDistPath, bundle);
-    await adminClient.uploadPluginX(bundlePath, true);
+    const file = new File([await fs.promises.readFile(bundlePath)], bundle);
+    await adminClient.uploadPlugin(file, true);
     await adminClient.enablePlugin(pluginId);
 
     // Configure plugin
@@ -51,7 +52,7 @@ test.beforeAll(async ({pw}) => {
             ...config.PluginSettings,
             Plugins: {
                 ...config.PluginSettings.Plugins,
-                [pluginId]: githubConfig as any,
+                [pluginId]: forgejoConfig,
             },
         },
     };
@@ -70,7 +71,7 @@ test.beforeEach(async ({pw}) => {
 });
 
 type ForgejoPluginSettings = {
-    connecttoprivatebydefault: string | null;
+    connecttoprivatebydefault: boolean;
     enablecodepreview: string;
     enableleftsidebar: boolean;
     enableprivaterepo: boolean | null;
@@ -81,22 +82,21 @@ type ForgejoPluginSettings = {
     forgejooauthclientid: string;
     forgejooauthclientsecret: string;
     forgejoorg: string | null;
-    usepreregisteredapplication: boolean;
     webhooksecret: string;
 }
 
-const githubConfig: ForgejoPluginSettings = {
-    githuboauthclientid: '',
-    githuboauthclientsecret: '',
+const forgejoConfig: ForgejoPluginSettings = {
+    forgejooauthclientid: '',
+    forgejooauthclientsecret: '',
 
-    connecttoprivatebydefault: null,
+    connecttoprivatebydefault: false,
     enablecodepreview: 'public',
     enableleftsidebar: true,
     enableprivaterepo: null,
     enablewebhookeventlogging: false,
     encryptionkey: 'S9YasItflsENXnrnKUhMJkdosXTsr6Tc',
-    baseurl: '',
-    uploadurl: '',
+    baseurl: mockURL,
+    uploadurl: mockURL,
     forgejoorg: null,
     webhooksecret: 'w7HfrdZ+mtJKnWnsmHMh8eKzWpQH7xET',
 };

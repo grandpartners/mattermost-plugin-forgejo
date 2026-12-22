@@ -417,9 +417,7 @@ func splitMessageByMaxPostSize(message string, maxSize int) []string {
 				currentSize = 0
 			}
 
-			for _, chunk := range splitStringByRunes(lineWithNewline, maxSize) {
-				parts = append(parts, chunk)
-			}
+			parts = append(parts, splitStringByRunes(lineWithNewline, maxSize)...)
 			continue
 		}
 

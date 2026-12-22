@@ -43,11 +43,15 @@ export default class ForgejoAssigneeSelector extends PureComponent {
     render() {
         return (
             <div className='form-group margin-bottom x3'>
-                <label className='control-label margin-bottom x2'>
+                <label
+                    className='control-label margin-bottom x2'
+                    htmlFor='forgejo-assignee'
+                >
                     {'Assignees'}
                 </label>
                 <IssueAttributeSelector
                     {...this.props}
+                    inputId='forgejo-assignee'
                     isMulti={true}
                     onChange={this.onChange}
                     selection={this.props.selectedAssignees}

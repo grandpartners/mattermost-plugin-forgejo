@@ -10,7 +10,7 @@ import Client from '../client';
 
 import {APIError, PrsDetailsData, ShowRhsPluginActionData} from '../types/forgejo_types';
 
-import {getPluginState} from '../selectors';
+import {commentSubmissionKey, getPluginState, issueSubmissionKey} from '../selectors';
 
 import {GetStateFunc} from '../types/store';
 
@@ -77,50 +77,31 @@ export function getReviewsDetails(prList: PrsDetailsData[]) {
     };
 }
 
-export function getOrgs() {
+function loadRepoOptions<T>(load: () => Promise<T | ApiError>, type: string, isCurrent: () => boolean) {
     return async (dispatch: DispatchFunc) => {
-        let data;
         try {
-            data = await Client.getOrganizations();
+            const data = await load();
+            if (!isCurrent()) {
+                return {};
+            }
+            if (isAPIError(data)) {
+                await checkAndHandleNotConnected(data)(dispatch);
+                return {error: data};
+            }
+            dispatch({type, data});
+            return {data};
         } catch (error) {
-            return {error: data};
+            return {error};
         }
-
-        const connected = await checkAndHandleNotConnected(data)(dispatch);
-        if (!connected) {
-            return {error: data};
-        }
-
-        dispatch({
-            type: ActionTypes.RECEIVED_ORGANIZATIONS,
-            data,
-        });
-
-        return {data};
     };
 }
 
-export function getReposByOrg(organization: string, channelId: string) {
-    return async (dispatch: DispatchFunc) => {
-        let data;
-        try {
-            data = await Client.getRepositoriesByOrganization(organization, channelId);
-        } catch (error) {
-            return {error: data};
-        }
+export function getOrgs(isCurrent = () => true) {
+    return loadRepoOptions(() => Client.getOrganizations(), ActionTypes.RECEIVED_ORGANIZATIONS, isCurrent);
+}
 
-        const connected = await checkAndHandleNotConnected(data)(dispatch);
-        if (!connected) {
-            return {error: data};
-        }
-
-        dispatch({
-            type: ActionTypes.RECEIVED_REPOSITORIES_BY_ORGANIZATION,
-            data,
-        });
-
-        return {data};
-    };
+export function getReposByOrg(organization: string, channelId: string, isCurrent = () => true) {
+    return loadRepoOptions(() => Client.getRepositoriesByOrganization(organization, channelId), ActionTypes.RECEIVED_REPOSITORIES_BY_ORGANIZATION, isCurrent);
 }
 
 export function getRepos(channelId: string) {
@@ -356,21 +337,33 @@ export function closeCreateIssueModal() {
     };
 }
 
-export function createIssue(payload: CreateIssuePayload) {
-    return async (dispatch: DispatchFunc) => {
+// A modal can be closed and reopened while its non-idempotent POST is still running.
+function submitOnce<T>(key: string, submit: () => Promise<T | ApiError>, successType?: string) {
+    return async (dispatch: DispatchFunc, getState: GetStateFunc) => {
+        if (getPluginState(getState()).pendingSubmissions.includes(key)) {
+            return {error: new Error('Submission already in progress.')};
+        }
+        dispatch({type: ActionTypes.START_SUBMISSION, key});
         try {
-            const data = await Client.createIssue(payload);
-
+            const data = await submit();
             if (isAPIError(data)) {
                 await checkAndHandleNotConnected(data)(dispatch);
                 return {error: data};
             }
-
+            if (successType) {
+                dispatch({type: successType, data});
+            }
             return {data};
         } catch (e) {
             return {error: e as ClientError};
+        } finally {
+            dispatch({type: ActionTypes.END_SUBMISSION, key});
         }
     };
+}
+
+export function createIssue(payload: CreateIssuePayload) {
+    return submitOnce(issueSubmissionKey(payload.post_id, payload.channel_id), () => Client.createIssue(payload));
 }
 
 export function openAttachCommentToIssueModal(postId: string) {
@@ -389,22 +382,5 @@ export function closeAttachCommentToIssueModal() {
 }
 
 export function attachCommentToIssue(payload: AttachCommentToIssuePayload) {
-    return async (dispatch: DispatchFunc) => {
-        try {
-            const data = await Client.attachCommentToIssue(payload);
-
-            if (isAPIError(data)) {
-                await checkAndHandleNotConnected(data)(dispatch);
-                return {error: data};
-            }
-
-            dispatch({
-                type: ActionTypes.RECEIVED_ATTACH_COMMENT_RESULT,
-                data,
-            });
-            return {data};
-        } catch (e) {
-            return {error: e as ClientError};
-        }
-    };
+    return submitOnce(commentSubmissionKey(payload.post_id), () => Client.attachCommentToIssue(payload), ActionTypes.RECEIVED_ATTACH_COMMENT_RESULT);
 }

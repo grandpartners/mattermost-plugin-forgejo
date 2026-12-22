@@ -49,11 +49,15 @@ export default class ForgejoLabelSelector extends PureComponent<Props> {
     render() {
         return (
             <div className='form-group margin-bottom x3'>
-                <label className='control-label margin-bottom x2'>
+                <label
+                    className='control-label margin-bottom x2'
+                    htmlFor='forgejo-label'
+                >
                     {'Labels'}
                 </label>
                 <IssueAttributeSelector
                     {...this.props}
+                    inputId='forgejo-label'
                     isMulti={true}
                     onChange={this.onChange}
                     selection={this.props.selectedLabels}

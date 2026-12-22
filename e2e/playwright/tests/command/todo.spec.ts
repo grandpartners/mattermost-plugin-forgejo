@@ -5,21 +5,21 @@
 // - [#] indicates a test step (e.g. # Go to a page)
 // - [*] indicates an assertion (e.g. * Check the title)
 // ***************************************************************
-import {test, expect} from '@e2e-support/test_fixture';
+import {ChannelsPage, test, expect} from '@mattermost/playwright-lib';
 
 import TodoMessage, {ForgejoRHSCategory} from '../../support/components/todo_message';
 import {messages} from '../../support/constants';
 import {getGithubBotDMPageURL, waitForNewMessages} from '../../support/utils';
 import {getBotTagFromPost, getPostAuthor} from '../../support/components/post';
 
-const repoRegex = /https:\/\/github.com\/[\w-]+\/[\w-]+/;
-const prRegex = /https:\/\/github.com\/[\w-]+\/[\w-]+\/pull\/\d+/;
-const issueRegex = /https:\/\/github.com\/[\w-]+\/[\w-]+\/issues\/\d+/;
+const repoRegex = /https?:\/\/[^/]+\/[\w-]+\/[\w-]+/;
+const prRegex = /https?:\/\/[^/]+\/[\w-]+\/[\w-]+\/pulls?\/\d+/;
+const issueRegex = /https?:\/\/[^/]+\/[\w-]+\/[\w-]+\/issues\/\d+/;
 
 export default {
     connected: () => {
         test.describe('/forgejo todo command', () => {
-            test('from connected account', async ({pages, page, pw}) => {
+            test('from connected account', async ({page, pw}) => {
                 const {adminClient, adminUser} = await pw.getAdminClient();
                 if (adminUser === null) {
                     throw new Error('can not get adminUser');
@@ -28,11 +28,10 @@ export default {
                 const dmURL = await getGithubBotDMPageURL(adminClient, '', adminUser.id);
                 await page.goto(dmURL, {waitUntil: 'load'});
 
-                const c = new pages.ChannelsPage(page);
+                const c = new ChannelsPage(page);
 
                 // # Run todo command
                 await c.postMessage('/forgejo todo');
-                await c.sendMessage();
 
                 // # Wait for new messages to ensure the last post is the one we want
                 await waitForNewMessages(page);
@@ -96,7 +95,7 @@ export default {
     },
     unconnected: () => {
         test.describe('/forgejo todo command', () => {
-            test('from non connected account', async ({pages, page, pw}) => {
+            test('from non connected account', async ({page, pw}) => {
                 const {adminClient, adminUser} = await pw.getAdminClient();
                 if (adminUser === null) {
                     throw new Error('can not get adminUser');
@@ -105,11 +104,10 @@ export default {
                 const dmURL = await getGithubBotDMPageURL(adminClient, '', adminUser.id);
                 await page.goto(dmURL, {waitUntil: 'load'});
 
-                const c = new pages.ChannelsPage(page);
+                const c = new ChannelsPage(page);
 
                 // # Run todo command
                 await c.postMessage('/forgejo todo');
-                await c.sendMessage();
 
                 // # Wait for new messages to ensure the last post is the one we want
                 await waitForNewMessages(page);
@@ -135,7 +133,7 @@ export default {
     },
     noSetup: () => {
         test.describe('/forgejo todo command', () => {
-            test('before doing setup', async ({pages, page, pw}) => {
+            test('before doing setup', async ({page, pw}) => {
                 const {adminClient, adminUser} = await pw.getAdminClient();
                 if (adminUser === null) {
                     throw new Error('can not get adminUser');
@@ -144,11 +142,10 @@ export default {
                 const dmURL = await getGithubBotDMPageURL(adminClient, '', adminUser.id);
                 await page.goto(dmURL, {waitUntil: 'load'});
 
-                const c = new pages.ChannelsPage(page);
+                const c = new ChannelsPage(page);
 
                 // # Run todo command
                 await c.postMessage('/forgejo todo');
-                await c.sendMessage();
 
                 // # Wait for new messages to ensure the last post is the one we want
                 await waitForNewMessages(page);

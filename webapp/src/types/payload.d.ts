@@ -14,8 +14,8 @@ type CreateIssuePayload = {
     body: string;
     repo: string;
     post_id: string;
-    channel_id: string;
+    channel_id?: string;
     labels: string[];
     assignees: string[];
-    milestone: number;
+    milestone: number | null;
 }

@@ -10,7 +10,7 @@ import ForgejoLabelSelector from './forgejo_label_selector';
 
 const mapDispatchToProps = (dispatch: Dispatch) => ({
     actions: bindActionCreators({getLabelOptions}, dispatch),
-}) as unknown as Actions;
+});
 
 type Actions = {
     getLabelOptions: (repoName: string) => ReturnType<ReturnType<typeof getLabelOptions>>;

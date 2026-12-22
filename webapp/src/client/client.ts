@@ -7,6 +7,7 @@ import {ClientError} from '@mattermost/client';
 import {ConnectedData, ForgejoIssueData, ForgejoLabel, ForgejoUsersData, ForgejoIssueCommentData, MentionsData, MilestoneData, PrsDetailsData, SidebarContentData, YourReposData, ForgejoPullRequestData, ChannelRepositoriesData, RepositoryData, Organization} from '../types/forgejo_types';
 
 import manifest from '../manifest';
+import {getErrorMessage} from '../utils/user_utils';
 
 export type ApiError = {
     id: string;
@@ -37,8 +38,8 @@ export default class Client {
         return this.doGet<ChannelRepositoriesData>(`${this.url}/repositories?channelId=${channelId}`);
     }
 
-    getRepositoriesByOrganization = async (organization: string, channelId: string): Promise<YourReposData[] | ApiError> => {
-        return this.doGet<YourReposData[]>(`${this.url}/repos_by_org?organization=${organization}&channelId=${channelId}`);
+    getRepositoriesByOrganization = async (organization: string, channelId: string): Promise<YourReposData | ApiError> => {
+        return this.doGet<YourReposData>(`${this.url}/repos_by_org?organization=${organization}&channelId=${channelId}`);
     }
 
     getPrsDetails = async (prList: {url: string, number: number}[]) => {
@@ -89,133 +90,42 @@ export default class Client {
         return this.doGet<ForgejoPullRequestData>(`${this.url}/pr?owner=${owner}&repo=${repo}&number=${prNumber}`);
     }
 
-    private doGet = async <Response>(url: string): Promise<Response | ApiError> => {
-        const headers = {
-            'X-Timezone-Offset': new Date().getTimezoneOffset().toString(),
-        };
-
+    private request = async <T>(url: string, method: string, body?: unknown): Promise<T | ApiError> => {
         const options = {
-            method: 'get',
-            headers,
-        };
-
-        try {
-            const response = await fetch(url, Client4.getOptions(options));
-
-            if (response.ok) {
-                return response.json();
-            }
-
-            const text = await response.text();
-            throw new ClientError(Client4.url, {
-                message: text || '',
-                status_code: response.status,
-                url,
-            });
-        } catch (e) {
-            throw new ClientError(Client4.url, {
-                message: (e as {toString: () => string}).toString(),
-                status_code: 500,
-                url,
-            });
-        }
-    }
-
-    doPost = async <Response>(url: string, body: Object): Promise<Response | ApiError> => {
-        const headers = {
-            'X-Timezone-Offset': new Date().getTimezoneOffset().toString(),
-        };
-
-        const options = {
-            method: 'post',
+            method,
+            headers: {'X-Timezone-Offset': new Date().getTimezoneOffset().toString()},
             body: JSON.stringify(body),
-            headers,
         };
 
+        let response;
         try {
-            const response = await fetch(url, Client4.getOptions(options));
-
-            if (response.ok) {
-                return response.json();
-            }
-
-            const text = await response.text();
+            response = await fetch(url, Client4.getOptions(options));
+        } catch (error) {
             throw new ClientError(Client4.url, {
-                message: text || '',
-                status_code: response.status,
-                url,
-            });
-        } catch (e) {
-            throw new ClientError(Client4.url, {
-                message: (e as {toString: () => string}).toString(),
+                message: 'Could not reach the server. Please try again.',
                 status_code: 500,
                 url,
             });
         }
-    }
-
-    doDelete = async (url: string) => {
-        const headers = {
-            'X-Timezone-Offset': new Date().getTimezoneOffset().toString(),
-        };
-
-        const options = {
-            method: 'delete',
-            headers,
-        };
-
-        try {
-            const response = await fetch(url, Client4.getOptions(options));
-
-            if (response.ok) {
-                return response.json();
-            }
-
-            const text = await response.text();
+        if (!response.ok) {
+            const message = getErrorMessage(await response.text());
             throw new ClientError(Client4.url, {
-                message: text || '',
+                message: message || `Request failed (HTTP ${response.status}).`,
                 status_code: response.status,
                 url,
             });
-        } catch (e) {
-            throw new ClientError(Client4.url, {
-                message: (e as {toString: () => string}).toString(),
-                status_code: 500,
-                url,
-            });
         }
+        return response.json();
+    };
+
+    private doGet<T>(url: string) {
+        return this.request<T>(url, 'get');
     }
 
-    doPut = async <Response, Body>(url: string, body: Body): Promise<Response | ApiError> => {
-        const headers = {
-            'X-Timezone-Offset': new Date().getTimezoneOffset().toString(),
-        };
-
-        const options = {
-            method: 'put',
-            body: JSON.stringify(body),
-            headers,
-        };
-
-        try {
-            const response = await fetch(url, Client4.getOptions(options));
-
-            if (response.ok) {
-                return response.json();
-            }
-
-            const text = await response.text();
-            throw new ClientError(Client4.url, {
-                message: text || '',
-                status_code: response.status,
-                url,
-            });
-        } catch (e) {
-            throw new ClientError(Client4.url, {
-                message: (e as {toString: () => string}).toString(),
-                status_code: 500,
-                url,
-            });
-        }
+    doPost<T>(url: string, body: Object) {
+        return this.request<T>(url, 'post', body);
     }
+
+    doDelete = (url: string) => this.request(url, 'delete');
+    doPut = <T, Body>(url: string, body: Body) => this.request<T>(url, 'put', body);
 }

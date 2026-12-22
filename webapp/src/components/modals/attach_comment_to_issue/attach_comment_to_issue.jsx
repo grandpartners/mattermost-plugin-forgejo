@@ -12,19 +12,30 @@ import ForgejoIssueSelector from '@/components/forgejo_issue_selector';
 import {getErrorMessage} from '@/utils/user_utils';
 
 const initialState = {
-    submitting: false,
     issueValue: null,
-    textSearchTerms: '',
     error: null,
 };
 
-export default class AttachIssueModal extends PureComponent {
+export default function AttachIssueModal(props) {
+    if (!props.visible || !props.post) {
+        return null;
+    }
+
+    return (
+        <AttachIssueForm
+            key={props.post.id}
+            {...props}
+        />
+    );
+}
+
+class AttachIssueForm extends PureComponent {
     static propTypes = {
+        submitting: PropTypes.bool.isRequired,
         close: PropTypes.func.isRequired,
         create: PropTypes.func.isRequired,
         post: PropTypes.object,
         theme: PropTypes.object.isRequired,
-        visible: PropTypes.bool.isRequired,
     };
 
     constructor(props) {
@@ -32,12 +43,17 @@ export default class AttachIssueModal extends PureComponent {
         this.state = initialState;
     }
 
-    handleCreate = (e) => {
-        if (e && e.preventDefault) {
-            e.preventDefault();
+    componentWillUnmount() {
+        this.pending = false;
+    }
+
+    handleCreate = async (e) => {
+        e.preventDefault();
+        if (this.props.submitting || this.pending) {
+            return;
         }
 
-        if (!this.state.issueValue) {
+        if (!this.state.issueValue || this.state.issueValue.locked) {
             return;
         }
 
@@ -55,25 +71,26 @@ export default class AttachIssueModal extends PureComponent {
             post_id: this.props.post.id,
         };
 
-        this.setState({submitting: true});
-
-        this.props.create(issue).then((created) => {
-            if (created.error) {
-                const errMessage = getErrorMessage(created.error.message);
-                this.setState({error: errMessage, submitting: false});
-                return;
-            }
-
-            this.handleClose(e);
-        });
-    };
-
-    handleClose = (e) => {
-        if (e && e.preventDefault) {
-            e.preventDefault();
+        this.pending = true;
+        this.setState({error: null});
+        let result;
+        try {
+            result = await this.props.create(issue);
+        } catch (error) {
+            result = {error};
         }
-        const {close} = this.props;
-        this.setState(initialState, close);
+
+        // The user may have closed this form while the request was in flight.
+        if (!this.pending) {
+            return;
+        }
+        this.pending = false;
+        if (result.error) {
+            const error = getErrorMessage(result.error.message) || 'Failed to attach the comment. Please try again.';
+            this.setState({error});
+            return;
+        }
+        this.props.close();
     };
 
     handleIssueValueChange = (newValue) => {
@@ -83,30 +100,23 @@ export default class AttachIssueModal extends PureComponent {
     };
 
     render() {
-        const {visible, theme} = this.props;
-        const {error, submitting} = this.state;
+        const {theme} = this.props;
+        const {error} = this.state;
         const style = getStyle(theme);
-
-        if (!visible) {
-            return null;
-        }
 
         const component = (
             <div>
                 <ForgejoIssueSelector
-                    id={'issue'}
                     onChange={this.handleIssueValueChange}
                     required={true}
                     theme={theme}
                     error={error}
-                    value={this.state.issueValue}
                 />
                 <Input
+                    id='message'
                     label='Message Attached to Forgejo Issue'
                     type='textarea'
-                    isDisabled={true}
                     value={this.props.post.message}
-                    disabled={false}
                     readOnly={true}
                 />
             </div>
@@ -116,8 +126,7 @@ export default class AttachIssueModal extends PureComponent {
             <Modal
                 dialogClassName='modal--scroll'
                 show={true}
-                onHide={this.handleClose}
-                onExited={this.handleClose}
+                onHide={this.props.close}
                 bsSize='large'
                 backdrop='static'
             >
@@ -127,13 +136,11 @@ export default class AttachIssueModal extends PureComponent {
                     </Modal.Title>
                 </Modal.Header>
                 <form
+                    noValidate={true}
                     role='form'
                     onSubmit={this.handleCreate}
                 >
-                    <Modal.Body
-                        style={style.modal}
-                        ref='modalBody'
-                    >
+                    <Modal.Body style={style.modal}>
                         {component}
                     </Modal.Body>
                     <Modal.Footer>
@@ -141,12 +148,13 @@ export default class AttachIssueModal extends PureComponent {
                             type='button'
                             btnClass='btn-link'
                             defaultMessage='Cancel'
-                            onClick={this.handleClose}
+                            onClick={this.props.close}
                         />
                         <FormButton
                             type='submit'
                             btnClass='btn btn-primary'
-                            saving={submitting}
+                            saving={this.props.submitting}
+                            disabled={!this.state.issueValue}
                             defaultMessage='Attach'
                             savingMessage='Attaching'
                         >
@@ -158,6 +166,11 @@ export default class AttachIssueModal extends PureComponent {
         );
     }
 }
+
+AttachIssueModal.propTypes = {
+    ...AttachIssueForm.propTypes,
+    visible: PropTypes.bool.isRequired,
+};
 
 const getStyle = (theme) => ({
     modal: {

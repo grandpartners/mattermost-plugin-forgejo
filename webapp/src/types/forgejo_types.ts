@@ -51,6 +51,7 @@ export type ForgejoItem = PrsDetailsData & {
 }
 
 export type ForgejoItemsProps = {
+    baseURL: string;
     items: ForgejoItem[];
     theme: Theme;
 }
@@ -161,6 +162,7 @@ export type APIError = {
 }
 
 export type SidebarData = {
+    baseURL: string;
     username: string;
     reviews: ForgejoIssueData[];
     yourPrs: ForgejoIssueData[];

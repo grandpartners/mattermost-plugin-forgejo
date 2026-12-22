@@ -18,6 +18,8 @@ export default {
     RECEIVED_FORGEJO_USER: pluginId + '_received_forgejo_user',
     RECEIVED_SHOW_RHS_ACTION: pluginId + '_received_rhs_action',
     UPDATE_RHS_STATE: pluginId + '_update_rhs_state',
+    START_SUBMISSION: pluginId + '_start_submission',
+    END_SUBMISSION: pluginId + '_end_submission',
     CLOSE_CREATE_ISSUE_MODAL: pluginId + '_close_create_modal',
     OPEN_CREATE_ISSUE_MODAL: pluginId + '_open_create_modal',
     OPEN_CREATE_ISSUE_MODAL_WITHOUT_POST: pluginId + '_open_create_modal_without_post',

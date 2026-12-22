@@ -53,6 +53,15 @@ func TestIsValid(t *testing.T) {
 	}
 }
 
+func TestGetOAuthConfigInvalidBaseURL(t *testing.T) {
+	p := NewPlugin()
+	p.setConfiguration(&Configuration{BaseURL: "https://%invalid"})
+
+	config, err := p.getOAuthConfig()
+	require.ErrorContains(t, err, "failed to build AuthURL")
+	require.Nil(t, config)
+}
+
 func TestSetDefaults(t *testing.T) {
 	for _, testCase := range []struct {
 		description string
